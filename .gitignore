@@ -1,0 +1,11 @@
+/.gradle/
+/.idea/
+/.local/
+/build/
+**/build/
+local.properties
+*.iml
+*.jks
+*.keystore
+/distribucion/
+/app/src/operativo/assets/catalog.json

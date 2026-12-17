@@ -1,0 +1,1315 @@
+{
+  "sections": [
+    {
+      "id": "fisica",
+      "nombre": "Física"
+    },
+    {
+      "id": "seguridad",
+      "nombre": "Seguridad"
+    },
+    {
+      "id": "control",
+      "nombre": "Control"
+    },
+    {
+      "id": "infraestructura",
+      "nombre": "Infraestructura"
+    },
+    {
+      "id": "equipos",
+      "nombre": "Equipos"
+    },
+    {
+      "id": "telefonia",
+      "nombre": "Telefonía"
+    },
+    {
+      "id": "ups",
+      "nombre": "Sistema eléctrico y respaldo"
+    },
+    {
+      "id": "observaciones",
+      "nombre": "Observaciones"
+    }
+  ],
+  "questions": [
+    {
+      "id": "Q001",
+      "titulo": "Tipo de instalación",
+      "descripcion": "Selecciona el tipo de instalación del cuarto.",
+      "seccion": "fisica",
+      "tipo": "radio",
+      "required": true,
+      "orden": 10,
+      "criticidad": "Baja",
+      "visible": true,
+      "visibleIf": null,
+      "opciones": [
+        "Rack",
+        "Gabinete",
+        "Ambos"
+      ],
+      "jsonField": "tipoInstalacion",
+      "pdfField": null
+    },
+    {
+      "id": "Q002",
+      "titulo": "Cuarto delimitado",
+      "descripcion": "¿El cuarto se encuentra debidamente delimitado?",
+      "seccion": "fisica",
+      "tipo": "radio",
+      "required": true,
+      "orden": 20,
+      "criticidad": "Media",
+      "visible": true,
+      "visibleIf": null,
+      "opciones": [
+        "Cumple",
+        "No Cumple"
+      ],
+      "recommendations": [
+        {
+          "when": "No Cumple",
+          "text": "Requiere delimitar cuarto"
+        }
+      ],
+      "jsonField": "cuartoDelimitado",
+      "pdfField": "Cuarto Delimitado"
+    },
+    {
+      "id": "Q003",
+      "titulo": "Estado de pisos",
+      "descripcion": "Condición de limpieza de pisos.",
+      "seccion": "fisica",
+      "tipo": "radio",
+      "required": true,
+      "orden": 30,
+      "criticidad": "Media",
+      "visible": true,
+      "visibleIf": null,
+      "opciones": [
+        "Limpios",
+        "Sucios"
+      ],
+      "recommendations": [
+        {
+          "when": "Sucios",
+          "text": "Pisos requiere mantenimiento"
+        }
+      ],
+      "jsonField": "pisos",
+      "pdfField": "Limpieza Pisos"
+    },
+    {
+      "id": "Q004",
+      "titulo": "Estado de muros",
+      "descripcion": "Condición de limpieza de muros.",
+      "seccion": "fisica",
+      "tipo": "radio",
+      "required": true,
+      "orden": 40,
+      "criticidad": "Media",
+      "visible": true,
+      "visibleIf": null,
+      "opciones": [
+        "Limpios",
+        "Sucios"
+      ],
+      "recommendations": [
+        {
+          "when": "Sucios",
+          "text": "Muros requiere mantenimiento o pintura"
+        }
+      ],
+      "jsonField": "muros",
+      "pdfField": "Limpieza Muros"
+    },
+    {
+      "id": "Q005",
+      "titulo": "Estado del plafón",
+      "descripcion": "Condición de limpieza del plafón.",
+      "seccion": "fisica",
+      "tipo": "radio",
+      "required": true,
+      "orden": 50,
+      "criticidad": "Media",
+      "visible": true,
+      "visibleIf": null,
+      "opciones": [
+        "Cumple",
+        "No Cumple"
+      ],
+      "recommendations": [
+        {
+          "when": "No Cumple",
+          "text": "Plafón requiere mantenimiento o cambio"
+        }
+      ],
+      "jsonField": "plafon",
+      "pdfField": "Limpieza Plafón"
+    },
+    {
+      "id": "Q006",
+      "titulo": "Estado de ventanas",
+      "descripcion": "Condición de limpieza de ventanas.",
+      "seccion": "fisica",
+      "tipo": "radio",
+      "required": true,
+      "orden": 60,
+      "criticidad": "Baja",
+      "visible": true,
+      "visibleIf": null,
+      "opciones": [
+        "Cumple",
+        "No Cumple",
+        "No Aplica"
+      ],
+      "recommendations": [
+        {
+          "when": "No Cumple",
+          "text": "Ventanas requiere mantenimiento"
+        }
+      ],
+      "jsonField": "ventanas",
+      "pdfField": "Limpieza Ventanas"
+    },
+    {
+      "id": "Q007",
+      "titulo": "Estado de iluminación",
+      "descripcion": "Luminarias adecuadas.",
+      "seccion": "fisica",
+      "tipo": "radio",
+      "required": true,
+      "orden": 70,
+      "criticidad": "Media",
+      "visible": true,
+      "visibleIf": null,
+      "opciones": [
+        "Cumple",
+        "No Cumple"
+      ],
+      "recommendations": [
+        {
+          "when": "No Cumple",
+          "text": "Iluminación no adecuada o requiere reparación"
+        }
+      ],
+      "jsonField": "iluminacion",
+      "pdfField": "Luminarias Adecuadas"
+    },
+    {
+      "id": "Q008",
+      "titulo": "Existe sistema climatización o Extracción",
+      "descripcion": "Climatización del cuarto.",
+      "seccion": "fisica",
+      "tipo": "radio",
+      "required": true,
+      "orden": 80,
+      "criticidad": "Alta",
+      "visible": true,
+      "visibleIf": null,
+      "opciones": [
+        "Cumple",
+        "No Cumple"
+      ],
+      "recommendations": [
+        {
+          "when": "No Cumple",
+          "text": "Requiere sistema de climatización o extracción"
+        }
+      ],
+      "jsonField": "climatizacion",
+      "pdfField": "Climatizado (AC o Extractor)"
+    },
+    {
+      "id": "Q009",
+      "titulo": "Llaves de acceso restringido",
+      "descripcion": "¿El acceso está restringido con llaves/control?",
+      "seccion": "seguridad",
+      "tipo": "radio",
+      "required": true,
+      "orden": 90,
+      "criticidad": "Alta",
+      "visible": true,
+      "visibleIf": null,
+      "opciones": [
+        "Cumple",
+        "No Cumple"
+      ],
+      "recommendations": [
+        {
+          "when": "No Cumple",
+          "text": "Requiere llaves de acceso restringido"
+        }
+      ],
+      "jsonField": "llaves",
+      "pdfField": "Llaves"
+    },
+    {
+      "id": "Q010",
+      "titulo": "Existen objetos ajenos",
+      "descripcion": "¿El cuarto está libre de objetos ajenos?",
+      "seccion": "seguridad",
+      "tipo": "radio",
+      "required": true,
+      "orden": 100,
+      "criticidad": "Alta",
+      "visible": true,
+      "visibleIf": null,
+      "opciones": [
+        "Libre de objetos ajenos",
+        "No esta libre"
+      ],
+      "recommendations": [
+        {
+          "when": "No esta libre",
+          "text": "Existen objetos ajenos al cuarto - RETIRARLOS A LA BREVEDAD"
+        }
+      ],
+      "jsonField": "objetosAjenos",
+      "pdfField": "Libre de objetos ajenos"
+    },
+    {
+      "id": "Q011",
+      "titulo": "Existe termómetro",
+      "descripcion": "Termómetro operativo en el cuarto.",
+      "seccion": "seguridad",
+      "tipo": "radio",
+      "required": true,
+      "orden": 110,
+      "criticidad": "Media",
+      "visible": true,
+      "visibleIf": null,
+      "opciones": [
+        "Cumple",
+        "No Cumple"
+      ],
+      "recommendations": [
+        {
+          "when": "No Cumple",
+          "text": "Requiere instalación de termometría"
+        }
+      ],
+      "jsonField": "termometro",
+      "pdfField": "Termómetro"
+    },
+    {
+      "id": "Q012",
+      "titulo": "Temperatura del cuarto",
+      "descripcion": "Temperatura recomendada 18-24°C.",
+      "seccion": "seguridad",
+      "tipo": "radio",
+      "required": true,
+      "orden": 120,
+      "criticidad": "Alta",
+      "visible": true,
+      "visibleIf": null,
+      "opciones": [
+        "Cumple",
+        "No Cumple",
+        "No Aplica"
+      ],
+      "jsonField": "temperatura",
+      "pdfField": "Temperatura 18-24°C"
+    },
+    {
+      "id": "Q013",
+      "titulo": "Existe extintor",
+      "descripcion": "Extintor CO2 en el cuarto.",
+      "seccion": "seguridad",
+      "tipo": "radio",
+      "required": true,
+      "orden": 130,
+      "criticidad": "Alta",
+      "visible": true,
+      "visibleIf": null,
+      "opciones": [
+        "Existe",
+        "No existe"
+      ],
+      "recommendations": [
+        {
+          "when": "No existe",
+          "text": "Requiere instalación de Extintor CO2"
+        }
+      ],
+      "jsonField": "extintor",
+      "pdfField": "Extintor CO2"
+    },
+    {
+      "id": "Q014",
+      "titulo": "Tipo de extintor",
+      "descripcion": "Selecciona el tipo de extintor.",
+      "seccion": "seguridad",
+      "tipo": "radio",
+      "required": false,
+      "orden": 140,
+      "criticidad": "Baja",
+      "visible": true,
+      "visibleIf": {
+        "question": "Q013",
+        "operator": "equals",
+        "value": "Existe"
+      },
+      "opciones": [
+        "CO₂",
+        "Otro"
+      ],
+      "jsonField": "tipoExtintor",
+      "pdfField": null
+    },
+    {
+      "id": "Q015",
+      "titulo": "Extintor vigente",
+      "descripcion": "¿El extintor se encuentra vigente?",
+      "seccion": "seguridad",
+      "tipo": "radio",
+      "required": false,
+      "orden": 150,
+      "criticidad": "Alta",
+      "visible": true,
+      "visibleIf": {
+        "question": "Q014",
+        "operator": "equals",
+        "value": "CO₂"
+      },
+      "opciones": [
+        "Sí",
+        "No"
+      ],
+      "jsonField": "extintorVigente",
+      "pdfField": null
+    },
+    {
+      "id": "Q016",
+      "titulo": "Existe detector de humo",
+      "descripcion": "Detector de humo operativo.",
+      "seccion": "seguridad",
+      "tipo": "radio",
+      "required": true,
+      "orden": 160,
+      "criticidad": "Alta",
+      "visible": true,
+      "visibleIf": null,
+      "opciones": [
+        "Cumple",
+        "No Cumple"
+      ],
+      "recommendations": [
+        {
+          "when": "No Cumple",
+          "text": "Requiere instalación de Detector de Humo"
+        }
+      ],
+      "jsonField": "detectorHumo",
+      "pdfField": "Detector de Humo"
+    },
+    {
+      "id": "Q017",
+      "titulo": "Cuenta con señalización?",
+      "descripcion": "Señalamientos de seguridad e identificación.",
+      "seccion": "control",
+      "tipo": "radio",
+      "required": true,
+      "orden": 170,
+      "criticidad": "Media",
+      "visible": true,
+      "visibleIf": null,
+      "opciones": [
+        "Sí",
+        "No"
+      ],
+      "recommendations": [
+        {
+          "when": "No",
+          "text": "Requiere colocación de señalización"
+        }
+      ],
+      "jsonField": "senalizacion",
+      "pdfField": "Señalización"
+    },
+    {
+      "id": "Q018",
+      "titulo": "Existe diagrama de red",
+      "descripcion": "Diagrama de red del cuarto.",
+      "seccion": "control",
+      "tipo": "radio",
+      "required": true,
+      "orden": 180,
+      "criticidad": "Alta",
+      "visible": true,
+      "visibleIf": null,
+      "opciones": [
+        "Cumple",
+        "No Cumple"
+      ],
+      "recommendations": [
+        {
+          "when": "No Cumple",
+          "text": "Colocar diagrama de red"
+        }
+      ],
+      "jsonField": "diagramaRed",
+      "pdfField": "Diagrama de Red"
+    },
+    {
+      "id": "Q019",
+      "titulo": "Existe bitácora de accesos",
+      "descripcion": "Bitácora de accesos al cuarto.",
+      "seccion": "control",
+      "tipo": "radio",
+      "required": true,
+      "orden": 190,
+      "criticidad": "Media",
+      "visible": true,
+      "visibleIf": null,
+      "opciones": [
+        "Cumple",
+        "No Cumple"
+      ],
+      "recommendations": [
+        {
+          "when": "No Cumple",
+          "text": "Colocar bitácora de accesos"
+        }
+      ],
+      "jsonField": "bitacora",
+      "pdfField": "Bitácora Accesos"
+    },
+    {
+      "id": "Q020",
+      "titulo": "Existe bitácora de mantenimiento",
+      "descripcion": "Bitácora de mantenimiento del cuarto.",
+      "seccion": "control",
+      "tipo": "radio",
+      "required": true,
+      "orden": 200,
+      "criticidad": "Media",
+      "visible": true,
+      "visibleIf": null,
+      "opciones": [
+        "Cumple",
+        "No Cumple"
+      ],
+      "recommendations": [
+        {
+          "when": "No Cumple",
+          "text": "Colocar bitácora de mantenimientos"
+        }
+      ],
+      "jsonField": "bitacoraMantenimiento",
+      "pdfField": "Bitácora Mantenimiento"
+    },
+    {
+      "id": "Q021",
+      "titulo": "Existe calendario de mantenimiento",
+      "descripcion": "Calendario/programa de mantenimiento visible.",
+      "seccion": "control",
+      "tipo": "radio",
+      "required": true,
+      "orden": 210,
+      "criticidad": "Media",
+      "visible": true,
+      "visibleIf": null,
+      "opciones": [
+        "Cumple",
+        "No Cumple"
+      ],
+      "recommendations": [
+        {
+          "when": "No Cumple",
+          "text": "Colocar calendario"
+        }
+      ],
+      "jsonField": "calendarioMantenimiento",
+      "pdfField": "Calendario Mantenimiento"
+    },
+    {
+      "id": "Q022",
+      "titulo": "Enlaces y cascadeos identificados",
+      "descripcion": "Etiquetas de identificación de enlaces.",
+      "seccion": "infraestructura",
+      "tipo": "radio",
+      "required": true,
+      "orden": 220,
+      "criticidad": "Media",
+      "visible": true,
+      "visibleIf": null,
+      "opciones": [
+        "Cumple",
+        "No Cumple"
+      ],
+      "recommendations": [
+        {
+          "when": "No Cumple",
+          "text": "Colocar etiquetas de identificación de enlaces"
+        }
+      ],
+      "jsonField": "cableadoIdentificado",
+      "pdfField": "Enlaces Identificados"
+    },
+    {
+      "id": "Q023",
+      "titulo": "Número de nodos de Datos instalados",
+      "descripcion": "Cantidad total de nodos de datos.",
+      "seccion": "infraestructura",
+      "tipo": "number",
+      "required": true,
+      "orden": 230,
+      "criticidad": "Media",
+      "visible": true,
+      "visibleIf": null,
+      "placeholder": "0",
+      "validation": {
+        "min": 0,
+        "max": 100000
+      },
+      "jsonField": "nodosInstalados",
+      "pdfField": "Nodos de Datos"
+    },
+    {
+      "id": "Q024",
+      "titulo": "Número de nodos de Datos funcionando",
+      "descripcion": "Nodos de datos en operación.",
+      "seccion": "infraestructura",
+      "tipo": "number",
+      "required": true,
+      "orden": 240,
+      "criticidad": "Media",
+      "visible": true,
+      "visibleIf": null,
+      "placeholder": "0",
+      "validation": {
+        "min": 0,
+        "max": 100000
+      },
+      "jsonField": "nodosFuncionando",
+      "pdfField": null
+    },
+    {
+      "id": "Q025",
+      "titulo": "Número de nodos de Voz instalados",
+      "descripcion": "Cantidad total de nodos de voz.",
+      "seccion": "infraestructura",
+      "tipo": "number",
+      "required": true,
+      "orden": 250,
+      "criticidad": "Baja",
+      "visible": true,
+      "visibleIf": null,
+      "placeholder": "0",
+      "validation": {
+        "min": 0,
+        "max": 100000
+      },
+      "jsonField": "nodosVoz",
+      "pdfField": "Nodos de Voz"
+    },
+    {
+      "id": "Q026",
+      "titulo": "Número de nodos de Voz funcionando",
+      "descripcion": "Nodos de voz en operación.",
+      "seccion": "infraestructura",
+      "tipo": "number",
+      "required": true,
+      "orden": 260,
+      "criticidad": "Baja",
+      "visible": true,
+      "visibleIf": null,
+      "placeholder": "0",
+      "validation": {
+        "min": 0,
+        "max": 100000
+      },
+      "jsonField": "nodosVozFuncionando",
+      "pdfField": null
+    },
+    {
+      "id": "Q027",
+      "titulo": "Cableado ordenado en organizadores",
+      "descripcion": "Orden del cableado de red.",
+      "seccion": "infraestructura",
+      "tipo": "radio",
+      "required": true,
+      "orden": 270,
+      "criticidad": "Media",
+      "visible": true,
+      "visibleIf": null,
+      "opciones": [
+        "Cumple",
+        "No Cumple"
+      ],
+      "recommendations": [
+        {
+          "when": "No Cumple",
+          "text": "Requiere ordenar cableado en organizadores"
+        }
+      ],
+      "jsonField": "cableadoOrdenado",
+      "pdfField": null
+    },
+    {
+      "id": "Q028",
+      "titulo": "Número de Switches",
+      "descripcion": "Switches instalados.",
+      "seccion": "equipos",
+      "tipo": "number",
+      "required": true,
+      "orden": 280,
+      "criticidad": "Media",
+      "visible": true,
+      "visibleIf": null,
+      "placeholder": "0",
+      "validation": {
+        "min": 0,
+        "max": 10000
+      },
+      "jsonField": "switches",
+      "pdfField": null
+    },
+    {
+      "id": "Q029",
+      "titulo": "Número de Servidores",
+      "descripcion": "Servidores instalados.",
+      "seccion": "equipos",
+      "tipo": "number",
+      "required": true,
+      "orden": 290,
+      "criticidad": "Media",
+      "visible": true,
+      "visibleIf": null,
+      "placeholder": "0",
+      "validation": {
+        "min": 0,
+        "max": 10000
+      },
+      "jsonField": "servidores",
+      "pdfField": null
+    },
+    {
+      "id": "Q030",
+      "titulo": "Estado de alarmas",
+      "descripcion": "Condición de alarmas de red.",
+      "seccion": "equipos",
+      "tipo": "radio",
+      "required": true,
+      "orden": 300,
+      "criticidad": "Media",
+      "visible": true,
+      "visibleIf": null,
+      "opciones": [
+        "Sin Alarmas",
+        "Con Alarmas"
+      ],
+      "jsonField": "alarmas",
+      "pdfField": null
+    },
+    {
+      "id": "Q031",
+      "titulo": "Existe Conmutador",
+      "descripcion": "¿La unidad cuenta con conmutador?",
+      "seccion": "telefonia",
+      "tipo": "radio",
+      "required": true,
+      "orden": 310,
+      "criticidad": "Media",
+      "visible": true,
+      "visibleIf": null,
+      "opciones": [
+        "Sí",
+        "No"
+      ],
+      "jsonField": "existeConmutador",
+      "pdfField": null
+    },
+    {
+      "id": "Q032",
+      "titulo": "Tecnología",
+      "descripcion": "Tecnología del conmutador.",
+      "seccion": "telefonia",
+      "tipo": "radio",
+      "required": false,
+      "orden": 320,
+      "criticidad": "Baja",
+      "visible": true,
+      "visibleIf": {
+        "question": "Q031",
+        "operator": "equals",
+        "value": "Sí"
+      },
+      "opciones": [
+        "Digital/IP",
+        "Analógico",
+        "Hibrido"
+      ],
+      "jsonField": "tecnologia",
+      "pdfField": null
+    },
+    {
+      "id": "Q033",
+      "titulo": "Número de líneas troncales",
+      "descripcion": "Líneas troncales conectadas.",
+      "seccion": "telefonia",
+      "tipo": "number",
+      "required": false,
+      "orden": 330,
+      "criticidad": "Baja",
+      "visible": true,
+      "visibleIf": {
+        "question": "Q031",
+        "operator": "equals",
+        "value": "Sí"
+      },
+      "placeholder": "0",
+      "validation": {
+        "min": 0,
+        "max": 10000
+      },
+      "jsonField": "lineasTroncales",
+      "pdfField": null
+    },
+    {
+      "id": "Q034",
+      "titulo": "Número de extensiones",
+      "descripcion": "Extensiones habilitadas.",
+      "seccion": "telefonia",
+      "tipo": "number",
+      "required": false,
+      "orden": 340,
+      "criticidad": "Baja",
+      "visible": true,
+      "visibleIf": {
+        "question": "Q031",
+        "operator": "equals",
+        "value": "Sí"
+      },
+      "placeholder": "0",
+      "validation": {
+        "min": 0,
+        "max": 100000
+      },
+      "jsonField": "extensiones",
+      "pdfField": null
+    },
+    {
+      "id": "Q035",
+      "titulo": "Tipo de contestadora",
+      "descripcion": "Contestación del conmutador.",
+      "seccion": "telefonia",
+      "tipo": "radio",
+      "required": false,
+      "orden": 350,
+      "criticidad": "Baja",
+      "visible": true,
+      "visibleIf": {
+        "question": "Q031",
+        "operator": "equals",
+        "value": "Sí"
+      },
+      "opciones": [
+        "Automático",
+        "Personal humano",
+        "No Existe"
+      ],
+      "jsonField": "contestador",
+      "pdfField": null
+    },
+    {
+      "id": "Q036",
+      "titulo": "Estado del conmutador",
+      "descripcion": "Condición del conmutador.",
+      "seccion": "telefonia",
+      "tipo": "radio",
+      "required": false,
+      "orden": 360,
+      "criticidad": "Media",
+      "visible": true,
+      "visibleIf": {
+        "question": "Q031",
+        "operator": "equals",
+        "value": "Sí"
+      },
+      "opciones": [
+        "Funcionando",
+        "Fuera de servicio"
+      ],
+      "jsonField": "estadoConmutador",
+      "pdfField": null
+    },
+    {
+      "id": "Q037",
+      "titulo": "Estado del UPS",
+      "descripcion": "Operatividad de la unidad de respaldo.",
+      "seccion": "ups",
+      "tipo": "radio",
+      "required": true,
+      "orden": 370,
+      "criticidad": "Alta",
+      "visible": true,
+      "visibleIf": null,
+      "opciones": [
+        "Funciona",
+        "No Funciona",
+        "Requiere"
+      ],
+      "recommendations": [
+        {
+          "when": "No Funciona",
+          "text": "Requiere UPS"
+        },
+        {
+          "when": "Requiere",
+          "text": "Requiere UPS"
+        }
+      ],
+      "jsonField": "estadoUPS",
+      "pdfField": "UPS Funcionando"
+    },
+    {
+      "id": "Q038",
+      "titulo": "Sistema eléctrico independiente",
+      "descripcion": "Circuito eléctrico dedicado.",
+      "seccion": "ups",
+      "tipo": "radio",
+      "required": true,
+      "orden": 380,
+      "criticidad": "Alta",
+      "visible": true,
+      "visibleIf": null,
+      "opciones": [
+        "Cumple",
+        "No Cumple"
+      ],
+      "recommendations": [
+        {
+          "when": "No Cumple",
+          "text": "Requiere sistema eléctrico independiente"
+        }
+      ],
+      "jsonField": "sistemaIndependiente",
+      "pdfField": "Sistema Independiente"
+    },
+    {
+      "id": "Q039",
+      "titulo": "Corriente regulada (Naranja)",
+      "descripcion": "Contactos color naranja disponibles.",
+      "seccion": "ups",
+      "tipo": "radio",
+      "required": true,
+      "orden": 390,
+      "criticidad": "Alta",
+      "visible": true,
+      "visibleIf": null,
+      "opciones": [
+        "Cumple",
+        "No Cumple"
+      ],
+      "recommendations": [
+        {
+          "when": "No Cumple",
+          "text": "Requiere corriente regulada contactos NARANJA"
+        }
+      ],
+      "jsonField": "corrienteRegulada",
+      "pdfField": "Corriente Regulada"
+    },
+    {
+      "id": "Q040",
+      "titulo": "Tierra física en Rack/Gabinete",
+      "descripcion": "Conexión a tierra física del rack/gabinete.",
+      "seccion": "ups",
+      "tipo": "radio",
+      "required": true,
+      "orden": 400,
+      "criticidad": "Alta",
+      "visible": true,
+      "visibleIf": null,
+      "opciones": [
+        "Cumple",
+        "No Cumple"
+      ],
+      "recommendations": [
+        {
+          "when": "No Cumple",
+          "text": "Requiere instalación de tierra fisica en rack"
+        }
+      ],
+      "jsonField": "tierraRack",
+      "pdfField": "Tierra Física Rack/Gab"
+    },
+    {
+      "id": "Q041",
+      "titulo": "Tierra física en equipos switch",
+      "descripcion": "Equipos switches conectados a tierra.",
+      "seccion": "ups",
+      "tipo": "radio",
+      "required": true,
+      "orden": 410,
+      "criticidad": "Alta",
+      "visible": true,
+      "visibleIf": null,
+      "opciones": [
+        "Cumple",
+        "No Cumple"
+      ],
+      "recommendations": [
+        {
+          "when": "No Cumple",
+          "text": "Requiere tierra física en equipos switch"
+        }
+      ],
+      "jsonField": "tierraEquipos",
+      "pdfField": "Tierra Física Equipos"
+    },
+    {
+      "id": "Q042",
+      "titulo": "Observaciones",
+      "descripcion": "Modifica o agrega observaciones/recomendaciones técnicas relevantes.",
+      "seccion": "observaciones",
+      "tipo": "textarea",
+      "required": false,
+      "orden": 420,
+      "criticidad": "Baja",
+      "visible": true,
+      "visibleIf": null,
+      "placeholder": "Modifica o escribe aquí las observaciones...",
+      "jsonField": "observacionesTexto",
+      "pdfField": null
+    }
+  ],
+  "pdfLayout": {
+    "pageSize": [
+      612,
+      792
+    ],
+    "margin": 40,
+    "title": "REPORTE DE EVALUACIÓN",
+    "subtitle": "Telecom - Informática",
+    "focus": "Control de Seguridad para Redes de Voz y Datos",
+    "identification": [
+      "Unidad",
+      "Cuarto",
+      "Evaluador",
+      "Folio Evaluación",
+      "Fecha"
+    ],
+    "sections": [
+      {
+        "title": "MANTENIMIENTO Y LIMPIEZA",
+        "rows": [
+          {
+            "label": "Cuarto Delimitado",
+            "field": "cuartoDelimitado"
+          },
+          {
+            "label": "Limpieza Pisos",
+            "field": "pisos"
+          },
+          {
+            "label": "Limpieza Muros",
+            "field": "muros"
+          },
+          {
+            "label": "Limpieza Plafón",
+            "field": "plafon"
+          },
+          {
+            "label": "Limpieza Ventanas",
+            "field": "ventanas"
+          }
+        ]
+      },
+      {
+        "title": "SEGURIDAD BÁSICA",
+        "rows": [
+          {
+            "label": "Llaves",
+            "field": "llaves"
+          },
+          {
+            "label": "Libre de objetos ajenos",
+            "field": "objetosAjenos"
+          },
+          {
+            "label": "Termómetro",
+            "field": "termometro"
+          },
+          {
+            "label": "Temperatura 18-24°C",
+            "field": "temperatura"
+          },
+          {
+            "label": "Extintor",
+            "field": "extintor"
+          },
+          {
+            "label": "Tipo Extintor",
+            "field": "tipoExtintor"
+          },
+          {
+            "label": "Extintor Vigente",
+            "field": "extintorVigente"
+          },
+          {
+            "label": "Detector de Humo",
+            "field": "detectorHumo"
+          },
+          {
+            "label": "Climatizado (AC o Extractor)",
+            "field": "climatizacion"
+          },
+          {
+            "label": "Luminarias Adecuadas",
+            "field": "iluminacion"
+          }
+        ]
+      },
+      {
+        "title": "CONTROL Y NAVEGACIÓN",
+        "rows": [
+          {
+            "label": "Señalización",
+            "field": "senalizacion"
+          },
+          {
+            "label": "Diagrama de Red",
+            "field": "diagramaRed"
+          },
+          {
+            "label": "Bitácora Accesos",
+            "field": "bitacora"
+          },
+          {
+            "label": "Bitácora Mantenimiento",
+            "field": "bitacoraMantenimiento"
+          },
+          {
+            "label": "Calendario Mantenimiento",
+            "field": "calendarioMantenimiento"
+          }
+        ]
+      },
+      {
+        "title": "INFRAESTRUCTURA DE RED",
+        "rows": [
+          {
+            "label": "Enlaces Identificados",
+            "field": "cableadoIdentificado"
+          },
+          {
+            "label": "Nodos de Datos",
+            "field": "nodosInstalados"
+          },
+          {
+            "label": "Nodos de Voz",
+            "field": "nodosVoz"
+          },
+          {
+            "label": "Cableado Ordenado",
+            "field": "cableadoOrdenado"
+          }
+        ]
+      },
+      {
+        "title": "EQUIPOS Y RESPALDO",
+        "rows": [
+          {
+            "label": "Switches",
+            "field": "switches"
+          },
+          {
+            "label": "Servidores",
+            "field": "servidores"
+          },
+          {
+            "label": "Estado de Alarmas",
+            "field": "alarmas"
+          },
+          {
+            "label": "UPS",
+            "field": "estadoUPS"
+          },
+          {
+            "label": "Sistema Independiente",
+            "field": "sistemaIndependiente"
+          },
+          {
+            "label": "Corriente Regulada",
+            "field": "corrienteRegulada"
+          },
+          {
+            "label": "Tierra Física Rack/Gab",
+            "field": "tierraRack"
+          },
+          {
+            "label": "Tierra Física Switch",
+            "field": "tierraEquipos"
+          }
+        ]
+      }
+    ],
+    "legalTitle": "Datos de demostración",
+    "legalText": "Este documento se generó con una unidad ficticia para mostrar el flujo de evaluación.",
+    "legalRef": "",
+    "sealLabel": "SELLO DE LA UNIDAD"
+  },
+  "cities": [
+    {
+      "id": "MXL",
+      "nombre": "Mexicali"
+    },
+    {
+      "id": "TIJ",
+      "nombre": "Tijuana"
+    },
+    {
+      "id": "ENS",
+      "nombre": "Ensenada"
+    },
+    {
+      "id": "TKT",
+      "nombre": "Tecate"
+    }
+  ],
+  "units": [
+    {
+      "id": 1,
+      "cityId": "MXL",
+      "nombre": "Centro de Datos Demo",
+      "tipo": "Unidad de prueba",
+      "activo": true
+    },
+    {
+      "id": 2,
+      "cityId": "MXL",
+      "nombre": "Unidad de Capacitación",
+      "tipo": "Unidad de prueba",
+      "activo": true
+    },
+    {
+      "id": 3,
+      "cityId": "TIJ",
+      "nombre": "Centro de Datos Demo",
+      "tipo": "Unidad de prueba",
+      "activo": true
+    },
+    {
+      "id": 4,
+      "cityId": "TIJ",
+      "nombre": "Unidad de Capacitación",
+      "tipo": "Unidad de prueba",
+      "activo": true
+    },
+    {
+      "id": 5,
+      "cityId": "ENS",
+      "nombre": "Centro de Datos Demo",
+      "tipo": "Unidad de prueba",
+      "activo": true
+    },
+    {
+      "id": 6,
+      "cityId": "ENS",
+      "nombre": "Unidad de Capacitación",
+      "tipo": "Unidad de prueba",
+      "activo": true
+    },
+    {
+      "id": 7,
+      "cityId": "TKT",
+      "nombre": "Centro de Datos Demo",
+      "tipo": "Unidad de prueba",
+      "activo": true
+    },
+    {
+      "id": 8,
+      "cityId": "TKT",
+      "nombre": "Unidad de Capacitación",
+      "tipo": "Unidad de prueba",
+      "activo": true
+    }
+  ],
+  "rooms": [
+    {
+      "id": "1-MDF",
+      "unitId": 1,
+      "nombre": "MDF · Sala principal"
+    },
+    {
+      "id": "1-IDF",
+      "unitId": 1,
+      "nombre": "IDF · Sala secundaria"
+    },
+    {
+      "id": "2-MDF",
+      "unitId": 2,
+      "nombre": "MDF · Sala principal"
+    },
+    {
+      "id": "2-IDF",
+      "unitId": 2,
+      "nombre": "IDF · Sala secundaria"
+    },
+    {
+      "id": "3-MDF",
+      "unitId": 3,
+      "nombre": "MDF · Sala principal"
+    },
+    {
+      "id": "3-IDF",
+      "unitId": 3,
+      "nombre": "IDF · Sala secundaria"
+    },
+    {
+      "id": "4-MDF",
+      "unitId": 4,
+      "nombre": "MDF · Sala principal"
+    },
+    {
+      "id": "4-IDF",
+      "unitId": 4,
+      "nombre": "IDF · Sala secundaria"
+    },
+    {
+      "id": "5-MDF",
+      "unitId": 5,
+      "nombre": "MDF · Sala principal"
+    },
+    {
+      "id": "5-IDF",
+      "unitId": 5,
+      "nombre": "IDF · Sala secundaria"
+    },
+    {
+      "id": "6-MDF",
+      "unitId": 6,
+      "nombre": "MDF · Sala principal"
+    },
+    {
+      "id": "6-IDF",
+      "unitId": 6,
+      "nombre": "IDF · Sala secundaria"
+    },
+    {
+      "id": "7-MDF",
+      "unitId": 7,
+      "nombre": "MDF · Sala principal"
+    },
+    {
+      "id": "7-IDF",
+      "unitId": 7,
+      "nombre": "IDF · Sala secundaria"
+    },
+    {
+      "id": "8-MDF",
+      "unitId": 8,
+      "nombre": "MDF · Sala principal"
+    },
+    {
+      "id": "8-IDF",
+      "unitId": 8,
+      "nombre": "IDF · Sala secundaria"
+    }
+  ]
+}
