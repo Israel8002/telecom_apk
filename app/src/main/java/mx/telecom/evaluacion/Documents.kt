@@ -47,13 +47,28 @@ internal class Documents(
     private val catalog: Catalog,
     private val storage: TelecomStorage
 ) {
-    fun visit(register: Register, visit: Visit, format: String): Export = when (format) {
-        "PDF" -> export("${visit.id}.pdf", "application/pdf", "Reportes") { pdf(it, visit) }
-        "Excel" -> export("${visit.id}.xlsx", XLSX, "Evaluaciones") {
-            Workbook.write(it, register.copy(visits = listOf(visit)), catalog)
+    private val evaluation = EvaluationPdf(context, catalog, storage)
+
+    fun visit(register: Register, visit: Visit, format: String): List<Export> {
+        val selected = register.copy(visits = listOf(visit))
+        fun report() = export("Reporte_${visit.documentSuffix}.pdf", "application/pdf", "Reportes", visit) {
+            evaluation.report(it, visit)
         }
-        else -> bundle(register.copy(visits = listOf(visit)))
+        fun workbook() = export("Evaluacion_${visit.documentSuffix}.xlsx", XLSX, "Evaluaciones", visit) {
+            Workbook.write(it, selected, catalog)
+        }
+        return when (format) {
+            "PDF" -> listOf(report())
+            "Excel" -> listOf(workbook())
+            "PDF + Excel" -> listOf(report(), workbook())
+            else -> listOf(bundle(selected, visit))
+        }
     }
+
+    fun office(visit: Visit, officials: List<Official>): Export =
+        export("Oficio_Evaluacion_${visit.documentSuffix}.pdf", "application/pdf", "Oficios", visit) {
+            evaluation.office(it, visit, officials)
+        }
 
     fun consolidate(register: Register, format: String): Export = when (format) {
         "PDF" -> export("Informe.pdf", "application/pdf", "Informes") { output ->
@@ -72,12 +87,12 @@ internal class Documents(
         else -> bundle(register)
     }
 
-    private fun export(name: String, mime: String, folder: String, write: (OutputStream) -> Unit): Export {
+    private fun export(name: String, mime: String, folder: String, visit: Visit? = null, write: (OutputStream) -> Unit): Export {
         val root = File(context.cacheDir, "documentos").apply { mkdirs() }
         val result = File(File(root, UUID.randomUUID().toString()).apply { mkdirs() }, name)
         try {
             result.outputStream().use(write)
-            storage.persistExport(folder, result, mime)
+            storage.persistExport(folder, result, mime, visit)
             return Export(result, mime)
         } catch (failure: Exception) {
             result.delete()
@@ -85,8 +100,10 @@ internal class Documents(
         }
     }
 
-    private fun bundle(register: Register): Export =
-        export("Telecom-${UUID.randomUUID().toString().take(8)}.zip", "application/zip", "Exportaciones") { output ->
+    private fun bundle(register: Register, visit: Visit? = null): Export {
+        val name = visit?.let { "Evaluacion_${it.documentSuffix}.zip" }
+            ?: "Telecom-${UUID.randomUUID().toString().take(8)}.zip"
+        return export(name, "application/zip", "Exportaciones", visit) { output ->
             val temp = File.createTempFile("telecom-", ".tmp", context.cacheDir)
             try {
                 ZipOutputStream(output).use { zip ->
@@ -94,9 +111,9 @@ internal class Documents(
                     zip.entry("Telecom_Evaluaciones.xlsx", temp)
                     register.visits.forEach { visit ->
                         temp.outputStream().use { Workbook.write(it, register.copy(visits = listOf(visit)), catalog) }
-                        zip.entry("${visit.id}/${visit.id}.xlsx", temp)
-                        temp.outputStream().use { pdf(it, visit) }
-                        zip.entry("${visit.id}/${visit.id}.pdf", temp)
+                        zip.entry("${visit.id}/Evaluacion_${visit.documentSuffix}.xlsx", temp)
+                        temp.outputStream().use { evaluation.report(it, visit) }
+                        zip.entry("${visit.id}/Reporte_${visit.documentSuffix}.pdf", temp)
                         visit.photos.forEach { photo ->
                             storage.photoUri(visit, photo)?.let { uri ->
                                 storage.open(uri).use { input ->
@@ -113,61 +130,14 @@ internal class Documents(
             }
         }
 
+    }
+
     private fun ZipOutputStream.entry(name: String, file: File) {
         putNextEntry(ZipEntry(name))
         file.inputStream().use { it.copyTo(this) }
         closeEntry()
     }
 
-    private fun pdf(output: OutputStream, visit: Visit) {
-        val layout = catalog.pdfLayout
-        val visible = catalog.visible(visit.answers)
-        val byField = visible.associateBy { it.field }
-        val size = layout.getJSONArray("pageSize")
-        PrintedReport(output, size.getInt(0), size.getInt(1), layout.getInt("margin")).use { report ->
-            report.header(layout.getString("title"), layout.getString("subtitle"))
-            report.paragraph(layout.getString("focus"))
-            report.paragraph("${visit.site}  /  ${visit.room}  /  ${visit.city}")
-            report.paragraph("Evaluador: ${visit.evaluator} (${visit.number})")
-            report.paragraph("${visit.id}  /  ${displayDate(visit.created)}  /  ${visit.status}")
-            layout.getJSONArray("sections").objects().forEach { section ->
-                report.heading(section.getString("title"))
-                section.getJSONArray("rows").objects().forEach { row ->
-                    val question = byField[row.getString("field")]
-                    val value = if (question == null) "No aplica" else
-                        visit.answers[question.id].orEmpty().ifBlank { "Sin respuesta" }
-                    report.row(row.getString("label"), value)
-                }
-            }
-            report.heading(layout.getString("legalTitle"))
-            report.paragraph(layout.getString("legalText"))
-            report.paragraph(layout.getString("legalRef"))
-            report.seal(layout.getString("sealLabel"))
-            val notes = byField["observacionesTexto"]?.let { visit.answers[it.id] }.orEmpty()
-            val findings = catalog.findings(visit.answers)
-            if (notes.isNotBlank() || findings.isNotEmpty() || visit.photos.isNotEmpty()) {
-                report.nextPage()
-                report.header("Anexos", visit.id)
-                if (notes.isNotBlank()) {
-                    report.heading("Observaciones")
-                    report.paragraph(notes)
-                }
-                if (findings.isNotEmpty()) {
-                    report.heading("Hallazgos")
-                    findings.forEach { report.paragraph("${it.question.severity} · ${it.text}") }
-                }
-                visit.photos.forEachIndexed { index, photo ->
-                    val image = storage.photoUri(visit, photo)?.let { readImage(context, it, 1600) }
-                    report.heading("Evidencia ${index + 1}")
-                    if (image == null) report.paragraph("Imagen fuera de alcance: ${photo.name}")
-                    else {
-                        report.photo(image)
-                        image.recycle()
-                    }
-                }
-            }
-        }
-    }
 }
 
 private class PrintedReport(

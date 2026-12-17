@@ -10,7 +10,7 @@ Aplicación Android para levantar una visita, registrar hallazgos y evidencias, 
 
 **42 preguntas · 8 secciones · Captura sin conexión**
 
-[Ver las pantallas](#telecom-en-android) · [Compilar la APK](#compilar-la-apk) · [Usar el catálogo operativo](#catálogo-operativo)
+[Descargar Telecom 1.1.2](https://github.com/Israel8002/telecom_apk/releases/tag/v1.1.2) · [Ver las pantallas](#telecom-en-android) · [Compilar la APK](#compilar-la-apk) · [Usar el catálogo operativo](#catálogo-operativo)
 
 </div>
 
@@ -29,7 +29,8 @@ Capturas de la APK ejecutada en un emulador con Android 14. La edición de demos
 2. Abre **Nueva evaluación**, busca la unidad y selecciona el cuarto. Telecom asigna el folio y la fecha de creación.
 3. Responde el cuestionario. La app muestra las preguntas que aplican, valida las cantidades y conserva el avance del borrador.
 4. Adjunta fotos con la cámara o el selector de Android. Revisa los hallazgos y guarda la evaluación.
-5. Recupera el folio en **Historial**. Desde **Exportar**, genera el documento y, si lo eliges, abre el menú de compartir de Android.
+5. Recupera el folio en **Historial**. En **Ver respuestas**, selecciona una pregunta y toca **Guardar edición** para volver al resumen.
+6. Genera los documentos desde **Exportar** o **Generar oficio de evaluación**. Los enlaces quedan junto al estado **Finalizada**. En **Archivos por unidad** puedes recuperar los documentos y las fotos, ordenados del más reciente al más antiguo.
 
 Las ocho secciones cubren condiciones físicas, seguridad, control, infraestructura, equipos, telefonía, sistema eléctrico y respaldo, y observaciones.
 
@@ -38,9 +39,12 @@ Las ocho secciones cubren condiciones físicas, seguridad, control, infraestruct
 | Formato | Qué incluye |
 | --- | --- |
 | **Excel maestro** | Perfil, evaluaciones, respuestas, evidencias y hallazgos. Al vincular la misma carpeta, Telecom recupera el registro. |
-| **PDF** | Reporte individual en tamaño carta con anexos de hallazgos, observaciones y fotos. El historial también genera un informe consolidado. |
+| **PDF** | Evaluación de una página carta con las preguntas aplicables. El reporte fotográfico comienza en la página dos y presenta hasta cuatro fotos por página. El historial también genera un informe consolidado. |
+| **Oficio PDF** | Oficio con los requerimientos de la evaluación, dirigido a dos o tres funcionarios. Selecciona los cargos correspondientes e ingresa sus nombres antes de generar. |
 | **Excel** | Evaluación individual o informe con los folios del filtro activo. |
 | **ZIP** | Excel, PDF y las evidencias disponibles de los folios incluidos. **Archivos → Exportar historial** incluye todo el registro. |
+
+El folio visible combina el ID, el nombre de la unidad y la fecha, como `22_OOADBC_17122026`. La referencia `EVA-AAAAMMDD-HHMMSS` distingue los archivos de la visita. Por ejemplo, `Reporte_EVA-20260925-142643_CENTRODEMEZCLASUMAA36_MDF.pdf` contiene la evaluación y las fotografías en un solo archivo.
 
 La carpeta vinculada contiene `telecom_docs/Telecom_Evaluaciones.xlsx` y las subcarpetas para documentos y evidencias. El libro maestro es el archivo de trabajo de Telecom. Para editar datos en una hoja de cálculo, usa una copia exportada.
 
@@ -58,13 +62,17 @@ La APK de demostración queda en `app/build/outputs/apk/demo/debug/app-demo-debu
 
 ### Catálogo operativo
 
-La variante operativa usa el catálogo local de la institución. Mantén la carpeta original fuera del repositorio. El importador requiere Node.js y genera el recurso local excluido de Git.
+La variante `operativo` incluye el catálogo de unidades y cuartos de la aplicación. Para actualizarlo con los catálogos originales, ejecuta el importador con Node.js.
 
 ```powershell
 node tools/import-catalog.mjs "..\catalogs"
-.\gradlew.bat :app:assembleOperativoDebug
+.\gradlew.bat :app:assembleOperativoRelease
 ```
 
-Cambia `..\catalogs` por la ubicación de tus catálogos. La APK de pruebas queda en `app/build/outputs/apk/operativo/debug/app-operativo-debug.apk`.
+El APK generado por el ensamblado `release` requiere la misma firma de distribución para actualizar instalaciones anteriores.
 
-El proyecto usa Kotlin, Jetpack Compose y el selector de archivos de Android. Las APK de esta etapa están firmadas para depuración. La distribución institucional requiere una firma de producción.
+## Actualizaciones de Telecom
+
+Telecom consulta la versión estable más reciente de GitHub Releases al abrirse. Si hay una versión superior con un archivo `Telecom-X.Y.Z.apk`, aparece el botón **Actualizar**. Android solicita la confirmación de instalación.
+
+Cuando el repositorio sea privado, abre **Perfil → Actualizaciones → Configurar acceso a GitHub**. Usa un token de acceso detallado limitado a `Israel8002/telecom_apk` con el permiso **Contents** de solo lectura. Telecom guarda el token cifrado en el teléfono y verifica que la APK descargada tenga el paquete y la firma de la instalación actual. Las consultas sin red mantienen disponible el trabajo local. [Documentación de GitHub sobre permisos para Releases](https://docs.github.com/en/rest/releases/releases#get-the-latest-release)

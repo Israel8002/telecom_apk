@@ -4,6 +4,7 @@ import android.content.ClipData
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -20,12 +21,31 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
-internal enum class Screen { LOADING, PROFILE, HOME, SITE, ROOM, QUESTION, PHOTO, SUMMARY, HISTORY, FILES, ALBUM }
+internal enum class Screen { LOADING, PROFILE, HOME, SITE, ROOM, QUESTION, PHOTO, SUMMARY, HISTORY, FILES, UNIT_FILES, ALBUM }
 
 class MainActivity : ComponentActivity() {
     internal lateinit var catalog: Catalog
     internal lateinit var storage: TelecomStorage
     private lateinit var documents: Documents
+    private val updates by lazy { ReleaseCheck(this) }
+    private var releaseCheck: kotlinx.coroutines.Job? = null
+    internal var availableRelease by mutableStateOf<AvailableRelease?>(null)
+        private set
+    internal var updateAccessRequired by mutableStateOf(false)
+        private set
+    internal var updateAccessConfigured by mutableStateOf(false)
+        private set
+    internal var selectedUnit by mutableStateOf<Int?>(null)
+        private set
+    internal var previewPdf by mutableStateOf<StoredFile?>(null)
+    internal var filesRevision by mutableStateOf(0)
+        private set
+    private var pendingInstall: File? = null
+    private val installerSettings = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        val file = pendingInstall
+        pendingInstall = null
+        if (file != null && packageManager.canRequestPackageInstalls()) openInstaller(file)
+    }
     internal var register by mutableStateOf(Register())
         private set
     internal var screen by mutableStateOf(Screen.LOADING)
@@ -80,6 +100,9 @@ class MainActivity : ComponentActivity() {
         }
         storage = TelecomStorage(this, catalog)
         documents = Documents(this, catalog, storage)
+        updateAccessConfigured = updates.configured
+        selectedUnit = savedInstanceState?.getString("filesUnit")?.toIntOrNull()
+        pendingInstall = savedInstanceState?.getString("installerFile")?.let(::File)
         pendingPhotoId = savedInstanceState?.getString("photoVisit")
         replacePhotoName = savedInstanceState?.getString("photoReplace")
         cameraFile = savedInstanceState?.getString("camera")
@@ -102,6 +125,8 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
+        outState.putString("filesUnit", selectedUnit?.toString())
+        outState.putString("installerFile", pendingInstall?.absolutePath)
         outState.putString("photoVisit", pendingPhotoId)
         outState.putString("photoReplace", replacePhotoName)
         outState.putString("camera", cameraFile)
@@ -110,6 +135,64 @@ class MainActivity : ComponentActivity() {
         outState.putString("question", questionId)
         outState.putString("screen", screen.name)
         super.onSaveInstanceState(outState)
+    }
+
+    override fun onStart() {
+        super.onStart()
+        if (::catalog.isInitialized && !isDemo) checkForUpdate()
+    }
+
+    internal fun checkForUpdate(showStatus: Boolean = false) {
+        if (isDemo || releaseCheck?.isActive == true) return
+        releaseCheck = lifecycleScope.launch {
+            try {
+                val result = withContext(Dispatchers.IO) { updates.latest() }
+                availableRelease = result.available
+                updateAccessRequired = result.accessRequired
+                if (showStatus && result.available == null) message = if (result.accessRequired) {
+                    "Configura el acceso si el repositorio de GitHub es privado."
+                } else "Telecom está al día."
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                if (showStatus) message = "No se pudo consultar GitHub. Comprueba la conexión y el acceso."
+            }
+        }
+    }
+
+    internal fun configureUpdates(token: String?) = perform({ updates.configure(token) }) {
+        releaseCheck?.cancel()
+        releaseCheck = null
+        updateAccessConfigured = updates.configured
+        message = if (updateAccessConfigured) "Acceso a GitHub guardado." else "Acceso a GitHub retirado."
+        checkForUpdate()
+    }
+
+    internal fun installUpdate() {
+        val release = availableRelease ?: return
+        perform({ updates.download(release) }) { file ->
+            if (packageManager.canRequestPackageInstalls()) openInstaller(file)
+            else {
+                pendingInstall = file
+                installerSettings.launch(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
+            }
+        }
+    }
+
+    private fun openInstaller(file: File) {
+        val uri = FileProvider.getUriForFile(this, "$packageName.files", file)
+        val intent = Intent(Intent.ACTION_VIEW).setDataAndType(uri, "application/vnd.android.package-archive")
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        try {
+            startActivity(intent)
+        } catch (_: android.content.ActivityNotFoundException) {
+            message = "Android no pudo abrir el instalador."
+        }
+    }
+
+    internal fun openUnit(siteId: Int) {
+        selectedUnit = siteId
+        go(Screen.UNIT_FILES)
     }
 
     internal fun link() = chooseFolder.launch(storage.linkedUri)
@@ -235,10 +318,10 @@ class MainActivity : ComponentActivity() {
         val accepted = visible.map { it.id }.toSet()
         val updated = item.copy(answers = item.answers.filterKeys { it in accepted }, complete = true,
             step = "", modified = System.currentTimeMillis())
-        update(updated, cleanup = { storage.removeReports(item) }) {
+        update(updated) {
             editingComplete = true
-            message = "Evaluación guardada"
-            go(Screen.HISTORY)
+            message = if (item.complete) "Edición guardada" else "Evaluación guardada"
+            go(Screen.SUMMARY)
         }
     }
 
@@ -304,7 +387,7 @@ class MainActivity : ComponentActivity() {
                         throw failure
                     }
                     if (original != null) runCatching { storage.removePhoto(saved, original) }
-                    runCatching { storage.removeReports(saved) }
+
                     next to updated
                 } finally {
                     file?.delete()
@@ -323,27 +406,57 @@ class MainActivity : ComponentActivity() {
         val updated = original.copy(photos = original.photos - photo, modified = System.currentTimeMillis())
         save(withVisit(updated), cleanup = {
             storage.removePhoto(original, photo)
-            storage.removeReports(original)
         }) { visit = item.copy(photos = updated.photos) }
     }
 
     internal fun export(item: Visit?, selection: List<Visit>, format: String, share: Boolean) {
         val snapshot = register.copy(visits = if (item == null) selection else listOf(item))
         perform({
-            if (item == null) documents.consolidate(snapshot, format) else documents.visit(snapshot, item, format)
-        }) { result ->
-            message = "Archivo guardado: ${result.file.name}"
-            if (share) {
-                val uri = FileProvider.getUriForFile(this, "$packageName.files", result.file)
-                val intent = Intent(Intent.ACTION_SEND).apply {
-                    type = result.mime
-                    putExtra(Intent.EXTRA_STREAM, uri)
-                    clipData = ClipData.newRawUri(result.file.name, uri)
-                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                }
-                startActivity(Intent.createChooser(intent, "Compartir archivo Telecom"))
-            }
+            if (item == null) listOf(documents.consolidate(snapshot, format))
+            else documents.visit(snapshot, item, format)
+        }, onFailure = { filesRevision++ }) { result ->
+            filesRevision++
+            message = if (result.size == 1) "Archivo guardado: ${result.first().file.name}"
+                else "${result.size} archivos guardados"
+            if (share) shareFiles(result)
         }
+    }
+
+    internal fun generateOffice(visit: Visit, officials: List<Official>) =
+        perform({ documents.office(visit, officials) }) {
+            filesRevision++
+            message = "Oficio guardado"
+        }
+
+    internal fun openFile(file: StoredFile) {
+        if (file.mime == "application/pdf") previewPdf = file else openExternal(file)
+    }
+
+    internal fun openExternal(file: StoredFile) {
+        val intent = Intent(Intent.ACTION_VIEW).setDataAndType(file.uri, file.mime).apply {
+            clipData = ClipData.newRawUri(file.name, file.uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        try {
+            startActivity(intent)
+        } catch (_: android.content.ActivityNotFoundException) {
+            message = "Instala una app compatible para abrir este archivo."
+        }
+    }
+
+    private fun shareFiles(results: List<Export>) {
+        val uris = ArrayList(results.map { FileProvider.getUriForFile(this, "$packageName.files", it.file) })
+        val first = results.first()
+        val intent = Intent(if (uris.size == 1) Intent.ACTION_SEND else Intent.ACTION_SEND_MULTIPLE).apply {
+            type = if (uris.size == 1) first.mime else "*/*"
+            if (uris.size == 1) putExtra(Intent.EXTRA_STREAM, uris.first())
+            else putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
+            clipData = ClipData.newRawUri(first.file.name, uris.first()).apply {
+                uris.drop(1).forEach { addItem(ClipData.Item(it)) }
+            }
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        startActivity(Intent.createChooser(intent, "Compartir archivos Telecom"))
     }
 
     private fun withVisit(updated: Visit): Register =

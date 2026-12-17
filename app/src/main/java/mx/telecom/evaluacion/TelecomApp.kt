@@ -66,6 +66,7 @@ import java.util.Locale
 @Composable
 internal fun TelecomApp(app: MainActivity) {
     val snack = remember { SnackbarHostState() }
+    app.previewPdf?.let { PdfViewer(app, it) { app.previewPdf = null } }
     LaunchedEffect(app.message) {
         if (app.message.isNotEmpty()) {
             snack.showSnackbar(app.message)
@@ -80,7 +81,7 @@ internal fun TelecomApp(app: MainActivity) {
                 app.go(Screen.HISTORY)
             } else app.go(Screen.PHOTO)
             Screen.ROOM -> app.go(Screen.SITE)
-            Screen.ALBUM -> app.go(Screen.FILES)
+            Screen.ALBUM, Screen.UNIT_FILES -> app.go(Screen.FILES)
             else -> app.go(Screen.HOME)
         }
     }
@@ -94,6 +95,7 @@ internal fun TelecomApp(app: MainActivity) {
             Surface(color = Carbon) {
                 Column {
                     Header(app, back, main)
+                    UpdateBanner(app)
                     if (app.busy) LinearProgressIndicator(Modifier.fillMaxWidth().height(2.dp), color = Green,
                         trackColor = Border) else Spacer(Modifier.height(2.dp))
                 }
@@ -129,6 +131,7 @@ internal fun TelecomApp(app: MainActivity) {
                             Screen.PHOTO -> app.visit?.let { PhotoScreen(app, it) }
                             Screen.SUMMARY -> app.visit?.let { SummaryScreen(app, it) }
                             Screen.FILES -> FileScreen(app)
+                            Screen.UNIT_FILES -> UnitFileScreen(app)
                             Screen.ALBUM -> AlbumScreen(app)
                             else -> Unit
                         }
@@ -194,6 +197,7 @@ private fun ProfileScreen(app: MainActivity) {
     }
     Action("Guardar perfil", { app.profile(number, name, cities.toSet()) }, Modifier.fillMaxWidth(),
         primary = true, enabled = app.linked && !app.busy)
+    if (!app.isDemo) UpdateAccess(app)
 }
 
 @Composable
@@ -344,7 +348,10 @@ private fun QuestionScreen(app: MainActivity, item: Visit, modifier: Modifier) {
             TextButton(app::leaveDraft, Modifier.align(Alignment.CenterHorizontally), enabled = !app.busy) {
                 Text("Guardar borrador")
             }
-        } else Spacer(Modifier.height(16.dp))
+        } else {
+            Action("Guardar edición", app::finalizeVisit, Modifier.fillMaxWidth().padding(vertical = 9.dp),
+                primary = true, enabled = !app.busy)
+        }
     }
 }
 
@@ -385,7 +392,7 @@ private fun HistoryScreen(app: MainActivity, modifier: Modifier) {
             "" -> visit.cityId in selectedCities
             else -> visit.cityId == city
         }
-        matchesCity && listOf(visit.id, visit.site, visit.room, displayDate(visit.created)).any {
+        matchesCity && listOf(visit.id, visit.folio, visit.officeNumber, visit.site, visit.room, visit.createdDisplay).any {
             it.contains(query.trim(), ignoreCase = true)
         }
     }.sortedByDescending { it.modified }
@@ -476,15 +483,17 @@ private fun SummaryScreen(app: MainActivity, item: Visit) {
     var showAnswers by rememberSaveable { mutableStateOf(false) }
     var export by remember { mutableStateOf(false) }
     var delete by remember { mutableStateOf(false) }
+    var officerForm by remember { mutableStateOf(false) }
     val published = item.complete && item.step.isBlank()
     val current = app.register.visits.find { it.id == item.id } ?: item
     val visible = app.catalog.visible(item.answers)
     val findings = app.catalog.findings(item.answers)
     VisitCard(item, item.status.uppercase(Locale.ROOT))
+    if (published) FileLinks(app, listOf(current))
     Title(if (published) "Evaluación guardada" else "Revisa la evaluación")
     Boxed {
-        Label(item.id, color = Green)
-        Body("Creación · ${displayDate(item.created)}", color = Ink)
+        Label(item.folio, color = Green)
+        Body("Creación · ${item.createdDisplay}", color = Ink)
         Body("Evaluador · ${item.evaluator}")
         Body("${visible.count { item.answers[it.id].orEmpty().isNotBlank() }} de ${visible.size} respuestas · ${photoCount(item.photos.size)}")
     }
@@ -493,9 +502,17 @@ private fun SummaryScreen(app: MainActivity, item: Visit) {
             Action("Editar", { app.resume(current, edit = true) }, Modifier.weight(1f), enabled = !app.busy)
             Action("Exportar", { export = true }, Modifier.weight(1f), primary = true, enabled = !app.busy)
         }
+        Action("Generar oficio de evaluación", { officerForm = true }, Modifier.fillMaxWidth(), enabled = !app.busy)
     } else {
-        Action("Guardar evaluación", app::finalizeVisit, Modifier.fillMaxWidth(), primary = true, enabled = !app.busy)
+        Action(if (app.editingComplete) "Guardar edición" else "Guardar evaluación", app::finalizeVisit,
+            Modifier.fillMaxWidth(), primary = true, enabled = !app.busy)
         if (!app.editingComplete) Action("Guardar borrador", app::leaveDraft, Modifier.fillMaxWidth(), enabled = !app.busy)
+    }
+    Action(if (showAnswers) "Ocultar respuestas" else "Ver respuestas", { showAnswers = !showAnswers },
+        Modifier.fillMaxWidth())
+    if (showAnswers) visible.forEach { question ->
+        ListItem(question.title, item.answers[question.id].orEmpty().ifBlank { "Sin respuesta" },
+            { app.editQuestion(question) }, enabled = !app.busy)
     }
     Heading("Hallazgos")
     if (findings.isEmpty()) Body("Sin hallazgos registrados.")
@@ -514,19 +531,17 @@ private fun SummaryScreen(app: MainActivity, item: Visit) {
         Heading("Evidencias")
         item.photos.forEachIndexed { index, photo -> PhotoCard(app, item, photo, "Evidencia ${index + 1}", false) }
     }
-    Action(if (showAnswers) "Ocultar respuestas" else "Ver respuestas", { showAnswers = !showAnswers },
-        Modifier.fillMaxWidth())
-    if (showAnswers) visible.forEach { question ->
-        ListItem(question.title, item.answers[question.id].orEmpty().ifBlank { "Sin respuesta" },
-            { app.editQuestion(question) }, enabled = !app.busy)
-    }
     TextButton({ delete = true }, enabled = !app.busy) { Text("Eliminar evaluación", color = Red) }
-    if (export) ExportDialog("Exportar evaluación", { export = false }) { type, share ->
+    if (export) ExportDialog("Exportar evaluación", { export = false }, combined = true) { type, share ->
         export = false
         app.export(current, emptyList(), type, share)
     }
+    if (officerForm) OfficialsDialog({ officerForm = false }) {
+        officerForm = false
+        app.generateOffice(current, it)
+    }
     if (delete) AlertDialog(onDismissRequest = { delete = false }, title = { Text("Eliminar evaluación") },
-        text = { Text("¿Eliminar el folio ${item.id} y sus archivos individuales?") },
+        text = { Text("¿Eliminar el folio ${item.folio} y sus archivos individuales?") },
         confirmButton = { TextButton({ delete = false; app.delete(current) }) { Text("Eliminar", color = Red) } },
         dismissButton = { TextButton({ delete = false }) { Text("Cancelar") } })
 }
@@ -545,6 +560,7 @@ private fun FileScreen(app: MainActivity) {
     ListItem("Álbum Telecom", "${photoCount(photos)} en el álbum", { app.go(Screen.ALBUM) })
     ListItem("Exportar historial", "${app.register.visits.size} evaluaciones y borradores",
         { export = true }, enabled = app.register.visits.isNotEmpty() && !app.busy)
+    UnitList(app)
     if (export) ExportDialog("Exportar historial", { export = false }) { type, share ->
         export = false
         app.export(null, app.register.visits, type, share)
@@ -558,19 +574,21 @@ private fun AlbumScreen(app: MainActivity) {
     if (visits.isEmpty()) Body("Las fotos que adjuntes a una evaluación aparecerán aquí.")
     visits.forEach { item ->
         Heading(item.site)
-        Body("${item.room} · ${item.id}")
+        Body("${item.room} · ${item.folio}")
         item.photos.forEachIndexed { index, photo -> PhotoCard(app, item, photo, "Evidencia ${index + 1}", false) }
     }
 }
 
 @Composable
-private fun ExportDialog(title: String, close: () -> Unit, export: (String, Boolean) -> Unit) {
+private fun ExportDialog(title: String, close: () -> Unit, combined: Boolean = false, export: (String, Boolean) -> Unit) {
     var format by remember { mutableStateOf("PDF") }
     var share by remember { mutableStateOf(false) }
     AlertDialog(onDismissRequest = close, title = { Text(title) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                listOf("PDF" to "Reporte para lectura", "Excel" to "Datos y respuestas", "ZIP" to "PDF, Excel y fotos")
+                val formats = listOf("PDF" to if (combined) "Evaluación y reporte fotográfico" else "Informe",
+                    "Excel" to "Datos y respuestas", "ZIP" to "PDF, Excel y fotos")
+                (formats + if (combined) listOf("PDF + Excel" to "Dos archivos individuales") else emptyList())
                     .forEach { (type, detail) ->
                         Row(Modifier.fillMaxWidth().selectable(format == type, role = Role.RadioButton,
                             onClick = { format = type }).heightIn(min = 52.dp),

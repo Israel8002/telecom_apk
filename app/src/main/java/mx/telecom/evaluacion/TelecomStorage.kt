@@ -8,6 +8,8 @@ import java.io.File
 import java.io.IOException
 import java.util.UUID
 
+internal data class StoredFile(val name: String, val uri: Uri, val mime: String, val time: Long)
+
 internal class TelecomStorage(private val context: Context, private val catalog: Catalog) {
     private val resolver = context.contentResolver
     private val settings = context.getSharedPreferences("telecom", Context.MODE_PRIVATE)
@@ -15,7 +17,7 @@ internal class TelecomStorage(private val context: Context, private val catalog:
     private val main = "Telecom_Evaluaciones.xlsx"
     private val previous = "Telecom_Anterior.xlsx"
     private val staged = "Telecom_Temporal.xlsx"
-    private val folders = listOf("Evaluaciones", "Reportes", "Informes", "Exportaciones", "Evidencias")
+    private val folders = listOf("Evaluaciones", "Reportes", "Informes", "Exportaciones", "Evidencias", "Unidades")
 
     fun link(uri: Uri): Register {
         val access = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
@@ -130,28 +132,64 @@ internal class TelecomStorage(private val context: Context, private val catalog:
     fun removeVisitFiles(visit: Visit) {
         val root = root()
         root.findFile("Evidencias")?.findFile(visit.id)?.delete()
-        removeReports(visit)
+        unitVisitFolder(root, visit)?.delete()
+        removeLegacyReports(visit)
     }
 
-    fun removeReports(visit: Visit) {
+    private fun removeLegacyReports(visit: Visit) {
         val root = root()
         listOf("Evaluaciones" to "xlsx", "Reportes" to "pdf").forEach { (folder, ext) ->
             root.findFile(folder)?.findFile("${visit.id}.$ext")?.delete()
         }
     }
 
-    fun persistExport(subfolder: String, source: File, mime: String) {
-        val folder = directory(root(), subfolder)
+    private fun unitVisitFolder(root: DocumentFile, visit: Visit): DocumentFile? =
+        root.findFile("Unidades")?.findFile(visit.unitDirectory)?.findFile(visit.id)
+
+    private fun DocumentFile.record(fallback: Long): StoredFile? {
+        val label = name ?: return null
+        if (!isFile || label.startsWith("TelecomTemporal-") || label.startsWith("TelecomAnterior-")) return null
+        val resolvedMime = when (label.substringAfterLast('.').lowercase()) {
+            "pdf" -> "application/pdf"
+            "xlsx" -> XLSX
+            "zip" -> "application/zip"
+            else -> type ?: "application/octet-stream"
+        }
+        return StoredFile(label, uri, resolvedMime, lastModified().takeIf { it > 0 } ?: fallback)
+    }
+
+    fun visitFiles(visit: Visit, includePhotos: Boolean = false): List<StoredFile> {
+        val root = root()
+        val current = unitVisitFolder(root, visit)?.listFiles().orEmpty()
+        val legacy = listOfNotNull(root.findFile("Evaluaciones")?.findFile("${visit.id}.xlsx"),
+            root.findFile("Reportes")?.findFile("${visit.id}.pdf"))
+        val photos = if (includePhotos) root.findFile("Evidencias")?.findFile(visit.id)?.listFiles().orEmpty()
+            else emptyArray()
+        return (current.asList() + legacy + photos.asList()).mapNotNull { it.record(visit.created) }
+            .sortedWith(compareByDescending<StoredFile> { it.time }.thenBy { it.name })
+    }
+
+    fun persistExport(subfolder: String, source: File, mime: String, visit: Visit? = null) {
+        val root = root()
+        val folder = if (visit == null) directory(root, subfolder) else
+            directory(directory(directory(root, "Unidades"), visit.unitDirectory), visit.id)
         val old = folder.findFile(source.name)
-        val temporary = create(folder, mime, "Telecom-${UUID.randomUUID()}.${source.extension}")
+        val id = UUID.randomUUID()
+        val temporary = create(folder, mime, "TelecomTemporal-$id.${source.extension}")
+        var preserved = false
         try {
             source.inputStream().use { input -> output(temporary.uri).use { input.copyTo(it) } }
-            if (old != null) check(old.delete()) { "No se pudo quitar el documento anterior." }
+            if (old != null) {
+                check(old.renameTo("TelecomAnterior-$id.${source.extension}")) { "No se pudo reservar el documento anterior." }
+                preserved = true
+            }
             check(temporary.renameTo(source.name)) { "No se pudo nombrar el documento generado." }
         } catch (failure: Exception) {
+            if (preserved) runCatching { old?.renameTo(source.name) }
             runCatching { temporary.delete() }
             throw failure
         }
+        if (preserved) runCatching { old?.delete() }
     }
 
     fun open(uri: Uri) = resolver.openInputStream(uri) ?: throw IOException("No se pudo abrir el archivo.")

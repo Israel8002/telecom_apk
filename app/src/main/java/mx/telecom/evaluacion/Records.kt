@@ -7,9 +7,30 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import java.util.UUID
+import java.text.Normalizer
 
 private val dateTime = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm", Locale.US)
 fun displayDate(time: Long): String = dateTime.format(Instant.ofEpochMilli(time).atZone(ZoneId.systemDefault()))
+
+private val folioDate = DateTimeFormatter.ofPattern("ddMMyyyy", Locale.US)
+private val documentDate = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss", Locale.US)
+
+private fun fileToken(value: String): String = Normalizer.normalize(value.uppercase(Locale.ROOT), Normalizer.Form.NFD)
+    .replace(Regex("[^A-Z0-9]"), "").take(56).ifBlank { "SINNOMBRE" }
+
+internal data class Official(val name: String, val role: String) {
+    companion object {
+        val roles = listOf("Director(a)", "Administrador(a)", "Jefe de Conservación")
+
+        fun validate(officials: List<Official>) {
+            require(officials.size in 2..roles.size &&
+                officials.all { it.name.isNotBlank() && it.name.length <= 100 && it.role in roles } &&
+                officials.map { it.role }.distinct().size == officials.size &&
+                officials.map { it.name.trim().lowercase(Locale.ROOT) }.distinct().size == officials.size
+            ) { "Captura por lo menos dos personas diferentes, con nombre y cargo distintos." }
+        }
+    }
+}
 
 internal data class Profile(val number: String, val name: String, val cities: Set<String>) {
     fun json() = JSONObject().put("number", number).put("name", name).put("cities", JSONArray(cities.toList()))
@@ -38,15 +59,22 @@ internal data class Visit(
     val complete: Boolean = false,
     val answers: Map<String, String> = emptyMap(),
     val photos: List<Photo> = emptyList(),
-    val step: String = ""
+    val step: String = "",
+    val zoneId: String = ZoneId.systemDefault().id
 ) {
     val status get() = if (complete) "Finalizada" else "Borrador"
+    private val localCreated get() = Instant.ofEpochMilli(created).atZone(ZoneId.of(zoneId))
+    val folio get() = "${siteId}_${fileToken(site)}_${localCreated.format(folioDate)}"
+    val officeNumber get() = "EVA-${localCreated.format(documentDate)}"
+    val documentSuffix get() = "${officeNumber}_${fileToken(site)}_${fileToken(room)}"
+    val unitDirectory get() = "${siteId}_${fileToken(site)}"
+    val createdDisplay get() = dateTime.format(localCreated)
 
     fun json() = JSONObject()
         .put("id", id).put("cityId", cityId).put("city", city).put("siteId", siteId).put("site", site)
         .put("roomId", roomId).put("room", room).put("evaluator", evaluator).put("number", number)
         .put("created", created).put("modified", modified).put("complete", complete)
-        .put("answers", JSONObject(answers)).put("photos", JSONArray(photos.map { it.json() })).put("step", step)
+        .put("answers", JSONObject(answers)).put("photos", JSONArray(photos.map { it.json() })).put("step", step).put("zoneId", zoneId)
 
     companion object {
         fun start(profile: Profile, city: City, site: Site, room: Room): Visit {
@@ -69,7 +97,8 @@ internal data class Visit(
                 json.getLong("modified"), json.getBoolean("complete"),
                 answers.keys().asSequence().associateWith { answers.getString(it) },
                 json.getJSONArray("photos").objects().map { Photo(it.getString("name"), it.getString("mime")) },
-                json.optString("step")
+                json.optString("step"),
+                json.optString("zoneId").takeIf { runCatching { ZoneId.of(it) }.isSuccess } ?: ZoneId.systemDefault().id
             )
         }
     }
