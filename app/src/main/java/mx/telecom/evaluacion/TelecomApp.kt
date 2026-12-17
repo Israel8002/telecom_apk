@@ -209,14 +209,6 @@ private fun HomeScreen(app: MainActivity) {
     Label(if (app.isDemo) "MODO DEMOSTRACIÓN" else "EVALUACIÓN EN CAMPO", color = Green)
     Title("Centros de datos\ny telecomunicaciones")
     Body("Registra condiciones del cuarto, hallazgos y evidencia de cada visita.")
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.weight(1f)) {
-            Label("CIUDADES DEL PERFIL")
-            Body(app.catalog.cities.filter { it.id in profile.cities }.joinToString(" · ") { it.name }, color = Ink)
-        }
-        TextButton({ app.go(Screen.PROFILE) }) { Text("Editar") }
-    }
     Boxed(highlighted = true) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {

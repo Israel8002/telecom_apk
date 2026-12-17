@@ -10,7 +10,7 @@ Aplicación Android para levantar una visita, registrar hallazgos y evidencias, 
 
 **42 preguntas · 8 secciones · Captura sin conexión**
 
-[Descargar Telecom 1.1.2](https://github.com/Israel8002/telecom_apk/releases/tag/v1.1.2) · [Ver las pantallas](#telecom-en-android) · [Compilar la APK](#compilar-la-apk) · [Usar el catálogo operativo](#catálogo-operativo)
+[Descargar Telecom 1.1.3](https://github.com/Israel8002/telecom_apk/releases/tag/v1.1.3) · [Ver las pantallas](#telecom-en-android) · [Compilar la APK](#compilar-la-apk) · [Usar el catálogo operativo](#catálogo-operativo)
 
 </div>
 
@@ -20,8 +20,8 @@ Capturas de la APK ejecutada en un emulador con Android 14. La edición de demos
 
 | Inicio y borrador | Cuestionario en campo | Resumen de la visita |
 | :---: | :---: | :---: |
-| <img src="docs/capturas/inicio.png" width="225" alt="Inicio de Telecom con ciudades activas y acceso al borrador"> | <img src="docs/capturas/cuestionario.png" width="225" alt="Pregunta sobre el tipo de instalación, con unidad, cuarto, avance y la opción Rack seleccionada"> | <img src="docs/capturas/resumen.png" width="225" alt="Evaluación guardada con fecha, cantidad de respuestas y un hallazgo técnico"> |
-| Selección de ciudades, nueva evaluación e historial. | Una pregunta por pantalla, con avance por sección y guardado de borrador. | Folio, observaciones, hallazgos, evidencias y exportación. |
+| <img src="docs/capturas/inicio.png" width="225" alt="Inicio de Telecom con acceso a una nueva evaluación y al borrador"> | <img src="docs/capturas/cuestionario.png" width="225" alt="Pregunta sobre el tipo de instalación, con unidad, cuarto, avance y la opción Rack seleccionada"> | <img src="docs/capturas/resumen.png" width="225" alt="Evaluación guardada con fecha, cantidad de respuestas y un hallazgo técnico"> |
+| Nueva evaluación, borrador e historial. | Una pregunta por pantalla, con avance por sección y guardado de borrador. | Folio, observaciones, hallazgos, evidencias y exportación. |
 
 ## Una visita de principio a fin
 
