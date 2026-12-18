@@ -10,7 +10,7 @@ Aplicación Android para levantar una visita, registrar hallazgos y evidencias, 
 
 **42 preguntas · 8 secciones · Captura sin conexión**
 
-[Descargar Telecom 1.1.5](https://github.com/Israel8002/telecom_apk/releases/tag/v1.1.5) · [Ver las pantallas](#telecom-en-android) · [Compilar la APK](#compilar-la-apk) · [Usar el catálogo operativo](#catálogo-operativo)
+[Descargar Telecom 1.1.6](https://github.com/Israel8002/telecom_apk/releases/tag/v1.1.6) · [Ver las pantallas](#telecom-en-android) · [Compilar la APK](#compilar-la-apk) · [Usar el catálogo operativo](#catálogo-operativo)
 
 </div>
 

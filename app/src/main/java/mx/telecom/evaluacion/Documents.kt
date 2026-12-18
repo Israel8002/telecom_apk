@@ -49,7 +49,7 @@ internal class Documents(
 ) {
     private val evaluation = EvaluationPdf(context, catalog, storage)
 
-    fun visit(register: Register, visit: Visit, format: String): List<Export> {
+    fun visit(register: Register, visit: Visit, format: String, officials: List<Official>? = null): List<Export> {
         val selected = register.copy(visits = listOf(visit))
         fun report() = export("Reporte_${visit.documentSuffix}.pdf", "application/pdf", "Reportes", visit) {
             evaluation.report(it, visit)
@@ -59,9 +59,12 @@ internal class Documents(
         }
         return when (format) {
             "PDF" -> listOf(report())
+            "PDF_COMPLETO" -> listOf(complete(visit, requireNotNull(officials) {
+                "Captura los destinatarios antes de generar la documentación completa."
+            }))
             "Excel" -> listOf(workbook())
             "PDF + Excel" -> listOf(report(), workbook())
-            else -> listOf(bundle(selected, visit))
+            else -> listOf(bundle(selected, visit, officials))
         }
     }
 
@@ -100,7 +103,7 @@ internal class Documents(
         }
     }
 
-    private fun bundle(register: Register, visit: Visit? = null): Export {
+    private fun bundle(register: Register, visit: Visit? = null, officials: List<Official>? = null): Export {
         val name = visit?.let { "Evaluacion_${it.documentSuffix}.zip" }
             ?: "Telecom-${UUID.randomUUID().toString().take(8)}.zip"
         return export(name, "application/zip", "Exportaciones", visit) { output ->
@@ -112,8 +115,13 @@ internal class Documents(
                     register.visits.forEach { visit ->
                         temp.outputStream().use { Workbook.write(it, register.copy(visits = listOf(visit)), catalog) }
                         zip.entry("${visit.id}/Evaluacion_${visit.documentSuffix}.xlsx", temp)
-                        temp.outputStream().use { evaluation.report(it, visit) }
-                        zip.entry("${visit.id}/Reporte_${visit.documentSuffix}.pdf", temp)
+                        if (officials != null) {
+                            temp.outputStream().use { evaluation.complete(it, visit, officials) }
+                            zip.entry("${visit.id}/Documentacion_Completa_${visit.documentSuffix}.pdf", temp)
+                        } else {
+                            temp.outputStream().use { evaluation.report(it, visit) }
+                            zip.entry("${visit.id}/Reporte_${visit.documentSuffix}.pdf", temp)
+                        }
                         visit.photos.forEach { photo ->
                             storage.photoUri(visit, photo)?.let { uri ->
                                 storage.open(uri).use { input ->

@@ -23,22 +23,27 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 @Composable
-internal fun UnitList(app: MainActivity) {
+internal fun FilesUnitsScreen(app: MainActivity) {
     val units = app.register.visits.groupBy { it.siteId }.values.sortedBy { it.first().site.lowercase() }
     var search by rememberSaveable { mutableStateOf("") }
-    Heading("Archivos por unidad")
+    Title("Archivos Telecom")
     if (units.isEmpty()) {
         Body("Aquí aparecerán las unidades al registrar evaluaciones.")
         return
     }
     OutlinedTextField(search, { search = it }, Modifier.fillMaxWidth(), singleLine = true,
         label = { Text("Buscar unidad") })
-    val filtered = units.filter { it.first().site.contains(search.trim(), ignoreCase = true) ||
-        it.first().siteId.toString().contains(search.trim()) }
+    val filtered = units.filter {
+        it.first().site.contains(search.trim(), ignoreCase = true) ||
+            it.first().siteId.toString().contains(search.trim())
+    }
     if (filtered.isEmpty()) Body("No hay unidades que coincidan.")
     filtered.forEach { visits ->
         val unit = visits.first()
-        ListItem(unit.site, "ID ${unit.siteId} · ${unit.city}", { app.openUnit(unit.siteId) }, enabled = !app.busy)
+        val roomCount = visits.map { it.roomId }.distinct().size
+        val roomLabel = if (roomCount == 1) "1 cuarto" else "$roomCount cuartos"
+        ListItem(unit.site, "ID ${unit.siteId} · ${unit.city} · $roomLabel", { app.openUnit(unit.siteId) },
+            enabled = !app.busy)
     }
 }
 
@@ -48,13 +53,29 @@ internal fun UnitFileScreen(app: MainActivity) {
     val unit = visits.firstOrNull()
     Title(unit?.site ?: "Archivos de unidad")
     if (unit != null) Body("ID ${unit.siteId} · ${unit.city}")
-    FileLinks(app, visits, unit != null)
+    if (visits.isEmpty()) {
+        Body("Esta unidad aún no tiene evaluaciones.")
+        return
+    }
+    val rooms = visits.groupBy { it.roomId }.values.sortedBy { it.first().room.lowercase() }
+    rooms.forEach { roomVisits ->
+        val roomName = roomVisits.first().room
+        Heading(roomName)
+        FileLinks(app, roomVisits, unit = false, emptyText = "Sin archivos generados para este cuarto.",
+            showHeader = false)
+    }
 }
 
 private data class FileRow(val item: Visit, val file: StoredFile)
 
 @Composable
-internal fun FileLinks(app: MainActivity, visits: List<Visit>, unit: Boolean = false) {
+internal fun FileLinks(
+    app: MainActivity,
+    visits: List<Visit>,
+    unit: Boolean = false,
+    emptyText: String? = null,
+    showHeader: Boolean = true
+) {
     val result by produceState<Result<List<FileRow>>?>(null, visits, app.filesRevision, unit) {
         value = withContext(Dispatchers.IO) {
             runCatching {
@@ -65,7 +86,7 @@ internal fun FileLinks(app: MainActivity, visits: List<Visit>, unit: Boolean = f
     }
     val state = result
     if (state == null) {
-        if (unit) Body("Abriendo archivos…")
+        if (unit || emptyText != null) Body("Abriendo archivos…")
         return
     }
     if (state.isFailure) {
@@ -74,10 +95,11 @@ internal fun FileLinks(app: MainActivity, visits: List<Visit>, unit: Boolean = f
     }
     val files = state.getOrThrow()
     if (files.isEmpty()) {
-        if (unit) Body("Esta unidad aún no tiene archivos.")
+        if (emptyText != null) Body(emptyText)
+        else if (unit) Body("Esta unidad aún no tiene archivos.")
         return
     }
-    if (!unit) Label("ARCHIVOS GENERADOS", color = Green)
+    if (!unit && showHeader) Label("ARCHIVOS GENERADOS", color = Green)
     files.forEach { (visit, file) ->
         val detail = buildString {
             append(displayDate(file.time))
@@ -89,14 +111,19 @@ internal fun FileLinks(app: MainActivity, visits: List<Visit>, unit: Boolean = f
 }
 
 @Composable
-internal fun OfficialsDialog(close: () -> Unit, generate: (List<Official>) -> Unit) {
+internal fun OfficialsDialog(
+    close: () -> Unit,
+    title: String = "Generar documentación completa",
+    confirmLabel: String = "Generar PDF",
+    generate: (List<Official>) -> Unit
+) {
     var director by rememberSaveable { mutableStateOf("") }
     var admin by rememberSaveable { mutableStateOf("") }
     var conservation by rememberSaveable { mutableStateOf("") }
     val officials = Official.roles.zip(listOf(director, admin, conservation))
         .mapNotNull { (role, name) -> name.trim().takeIf { it.isNotBlank() }?.let { Official(it, role) } }
     val valid = runCatching { Official.validate(officials) }.isSuccess
-    AlertDialog(onDismissRequest = close, title = { Text("Generar documentación completa") },
+    AlertDialog(onDismissRequest = close, title = { Text(title) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Body("Captura el nombre de al menos dos funcionarios distintos en los cargos que correspondan.")
@@ -109,7 +136,7 @@ internal fun OfficialsDialog(close: () -> Unit, generate: (List<Official>) -> Un
                 if (officials.size >= 2 && !valid) Body("Verifica que los nombres sean diferentes.", color = Red)
             }
         },
-        confirmButton = { TextButton({ generate(officials) }, enabled = valid) { Text("Generar PDF") } },
+        confirmButton = { TextButton({ generate(officials) }, enabled = valid) { Text(confirmLabel) } },
         dismissButton = { TextButton(close) { Text("Cancelar") } })
 }
 

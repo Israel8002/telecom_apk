@@ -14,6 +14,11 @@ internal class TelecomStorage(private val context: Context, private val catalog:
     private val resolver = context.contentResolver
     private val settings = context.getSharedPreferences("telecom", Context.MODE_PRIVATE)
     val linkedUri: Uri? get() = settings.getString("folder", null)?.let(Uri::parse)
+
+    fun linkedFolderUri(): Uri? {
+        val tree = linkedUri ?: return null
+        return runCatching { root(tree).uri }.getOrNull() ?: tree
+    }
     private val main = "Telecom_Evaluaciones.xlsx"
     private val previous = "Telecom_Anterior.xlsx"
     private val staged = "Telecom_Temporal.xlsx"

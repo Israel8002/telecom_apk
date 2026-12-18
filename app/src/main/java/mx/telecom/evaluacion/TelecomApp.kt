@@ -57,6 +57,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
@@ -81,7 +82,9 @@ internal fun TelecomApp(app: MainActivity) {
                 app.go(Screen.HISTORY)
             } else app.go(Screen.PHOTO)
             Screen.ROOM -> app.go(Screen.SITE)
-            Screen.ALBUM, Screen.UNIT_FILES -> app.go(Screen.FILES)
+            Screen.ALBUM, Screen.FILES_UNITS -> app.go(Screen.FILES)
+            Screen.UNIT_FILES -> app.go(Screen.FILES_UNITS)
+            Screen.ALBUM_UNIT -> app.go(Screen.ALBUM)
             else -> app.go(Screen.HOME)
         }
     }
@@ -131,8 +134,10 @@ internal fun TelecomApp(app: MainActivity) {
                             Screen.PHOTO -> app.visit?.let { PhotoScreen(app, it) }
                             Screen.SUMMARY -> app.visit?.let { SummaryScreen(app, it) }
                             Screen.FILES -> FileScreen(app)
+                            Screen.FILES_UNITS -> FilesUnitsScreen(app)
                             Screen.UNIT_FILES -> UnitFileScreen(app)
                             Screen.ALBUM -> AlbumScreen(app)
+                            Screen.ALBUM_UNIT -> AlbumUnitScreen(app)
                             else -> Unit
                         }
                         Error(app)
@@ -199,6 +204,22 @@ private fun ProfileScreen(app: MainActivity) {
     Action("Guardar perfil", { app.profile(number, name, cities.toSet()) }, Modifier.fillMaxWidth(),
         primary = true, enabled = app.linked && !app.busy)
     if (!app.isDemo) UpdateAccess(app)
+    Boxed {
+        Heading("Datos Generales")
+        Body("Versión: ${app.appVersion.ifBlank { "-" }}", color = Ink)
+        Body("Desarrollo: LSC Israel Díaz", color = Ink)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Body("Website: ", color = Ink)
+            Text(
+                "Dev GitHUB",
+                color = Green,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold,
+                textDecoration = TextDecoration.Underline,
+                modifier = Modifier.clickable { app.openUrl("https://github.com/Israel8002") }
+            )
+        }
+    }
 }
 
 @Composable
@@ -206,10 +227,8 @@ private fun HomeScreen(app: MainActivity) {
     val profile = app.register.profile ?: return
     val mine = app.register.visits.filter { it.cityId in profile.cities }
     val draft = mine.filterNot { it.complete }.maxByOrNull { it.modified }
-    val latest = mine.filter { it.complete }.maxByOrNull { it.modified }
-    Label(if (app.isDemo) "MODO DEMOSTRACIÓN" else "EVALUACIÓN EN CAMPO", color = Green)
-    Title("Centros de datos\ny telecomunicaciones")
-    Body("Registra condiciones del cuarto, hallazgos y evidencia de cada visita.")
+    val latest = mine.filter { it.complete }.sortedByDescending { it.modified }.take(4)
+    var deleteDraft by remember { mutableStateOf<Visit?>(null) }
     Boxed(highlighted = true) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -222,15 +241,39 @@ private fun HomeScreen(app: MainActivity) {
     }
     if (draft != null) {
         Label("EN CURSO", color = Amber)
-        ListItem("Continuar borrador", "${draft.site} · ${draft.room}", { app.resume(draft) })
+        Boxed {
+            Column(Modifier.fillMaxWidth().clickable(enabled = !app.busy) { app.resume(draft) },
+                verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("Continuar borrador", Modifier.weight(1f), color = Ink, fontSize = 16.sp,
+                        fontWeight = FontWeight.SemiBold)
+                    Text("›", color = Green, fontSize = 23.sp)
+                }
+                Body("${draft.site} · ${draft.room}")
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                TextButton({ deleteDraft = draft }, enabled = !app.busy) { Text("Borrar", color = Red) }
+            }
+        }
     }
-    if (latest != null) {
-        Label("ÚLTIMA EVALUACIÓN")
-        ListItem(latest.site, "${latest.room} · ${displayDate(latest.created)}", { app.resume(latest) })
+    if (latest.isNotEmpty()) {
+        Label("ÚLTIMAS EVALUACIONES")
+        latest.forEach { entry ->
+            ListItem(entry.site, "${entry.room} · ${displayDate(entry.created)}", { app.resume(entry) })
+        }
     }
-    Boxed {
-        Label("TRABAJO SIN CONEXIÓN")
-        Body("Las evaluaciones y documentos se guardan en la carpeta Telecom del teléfono.")
+    deleteDraft?.let { item ->
+        AlertDialog(
+            onDismissRequest = { deleteDraft = null },
+            title = { Text("Eliminar borrador") },
+            text = { Text("¿Eliminar el borrador de ${item.site} (${item.room}) y sus archivos?") },
+            confirmButton = {
+                TextButton({ deleteDraft = null; app.delete(item, returnTo = Screen.HOME) }) {
+                    Text("Borrar", color = Red)
+                }
+            },
+            dismissButton = { TextButton({ deleteDraft = null }) { Text("Cancelar") } }
+        )
     }
 }
 
@@ -485,6 +528,7 @@ private fun SummaryScreen(app: MainActivity, item: Visit) {
     var export by remember { mutableStateOf(false) }
     var delete by remember { mutableStateOf(false) }
     var officerForm by remember { mutableStateOf(false) }
+    var exportOfficials by remember { mutableStateOf<Pair<String, Boolean>?>(null) }
     val published = item.complete && item.step.isBlank()
     val current = app.register.visits.find { it.id == item.id } ?: item
     val visible = app.catalog.visible(item.answers)
@@ -549,9 +593,33 @@ private fun SummaryScreen(app: MainActivity, item: Visit) {
         item.photos.forEachIndexed { index, photo -> PhotoCard(app, item, photo, item.photoLabel(photo, index), false) }
     }
     if (!published) TextButton({ delete = true }, enabled = !app.busy) { Text("Eliminar evaluación", color = Red) }
-    if (export) ExportDialog("Exportar evaluación", { export = false }, combined = true) { type, share ->
+    if (export) VisitExportDialog(close = { export = false }) { format, shareNow ->
         export = false
-        app.export(current, emptyList(), type, share)
+        if (format == "PDF_COMPLETO" || format == "ZIP") {
+            exportOfficials = format to shareNow
+        } else {
+            app.export(current, emptyList(), format, share = shareNow, askShare = !shareNow)
+        }
+    }
+    exportOfficials?.let { (format, shareNow) ->
+        val isZip = format == "ZIP"
+        OfficialsDialog(
+            close = { exportOfficials = null },
+            title = if (isZip) "Exportar ZIP completo" else "Exportar documentación completa",
+            confirmLabel = if (isZip) "Generar ZIP" else "Generar PDF"
+        ) { officials ->
+            exportOfficials = null
+            app.export(current, emptyList(), format, share = shareNow, officials = officials, askShare = !shareNow)
+        }
+    }
+    if (app.pendingShareExports != null) {
+        AlertDialog(
+            onDismissRequest = app::clearPendingShareExports,
+            title = { Text("Archivos generados") },
+            text = { Text("Archivos generados correctamente. ¿Desea enviarlos o guardarlos?") },
+            confirmButton = { TextButton(app::sharePendingExports) { Text("Enviar") } },
+            dismissButton = { TextButton(app::clearPendingShareExports) { Text("Guardar") } }
+        )
     }
     if (officerForm) OfficialsDialog({ officerForm = false }) {
         officerForm = false
@@ -565,35 +633,115 @@ private fun SummaryScreen(app: MainActivity, item: Visit) {
 
 @Composable
 private fun FileScreen(app: MainActivity) {
-    var export by remember { mutableStateOf(false) }
     Title("Archivos")
-    Body("Consulta evidencias o genera una copia para compartir desde Android.")
-    Boxed {
-        Label("CARPETA VINCULADA", color = Green)
-        Heading("telecom_docs")
-        Body("Excel maestro, evaluaciones, reportes, informes, exportaciones y evidencias.")
+    Surface(Modifier.fillMaxWidth(), shape = Tile, color = Panel, border = BorderStroke(1.dp, Border)) {
+        Row(
+            Modifier.fillMaxWidth().clickable(enabled = !app.busy, role = Role.Button, onClick = app::openLinkedFolder)
+                .padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Label("CARPETA VINCULADA", color = Green)
+                Heading("telecom_docs")
+            }
+            Text("›", Modifier.padding(start = 12.dp), color = Green, fontSize = 23.sp)
+        }
     }
     val photos = app.register.visits.sumOf { it.photos.size }
+    val units = app.register.visits.map { it.siteId }.distinct().size
+    val unitLabel = if (units == 1) "1 unidad evaluada" else "$units unidades evaluadas"
     ListItem("Álbum Telecom", "${photoCount(photos)} en el álbum", { app.go(Screen.ALBUM) })
-    ListItem("Exportar historial", "${app.register.visits.size} evaluaciones y borradores",
-        { export = true }, enabled = app.register.visits.isNotEmpty() && !app.busy)
-    UnitList(app)
-    if (export) ExportDialog("Exportar historial", { export = false }) { type, share ->
-        export = false
-        app.export(null, app.register.visits, type, share)
-    }
+    ListItem("Archivos Telecom", unitLabel, { app.go(Screen.FILES_UNITS) })
 }
 
 @Composable
 private fun AlbumScreen(app: MainActivity) {
     Title("Álbum Telecom")
-    val visits = app.register.visits.filter { it.photos.isNotEmpty() }.sortedByDescending { it.modified }
-    if (visits.isEmpty()) Body("Las fotos que adjuntes a una evaluación aparecerán aquí.")
-    visits.forEach { item ->
-        Heading(item.site)
-        Body("${item.room} · ${item.folio}")
-        item.photos.forEachIndexed { index, photo -> PhotoCard(app, item, photo, item.photoLabel(photo, index), false) }
+    val units = app.register.visits.groupBy { it.siteId }.values.sortedBy { it.first().site.lowercase() }
+    var search by rememberSaveable { mutableStateOf("") }
+    if (units.isEmpty()) {
+        Body("Aquí aparecerán las unidades al registrar evaluaciones.")
+        return
     }
+    OutlinedTextField(search, { search = it }, Modifier.fillMaxWidth(), singleLine = true,
+        label = { Text("Buscar unidad") })
+    val filtered = units.filter {
+        it.first().site.contains(search.trim(), ignoreCase = true) ||
+            it.first().siteId.toString().contains(search.trim())
+    }
+    if (filtered.isEmpty()) Body("No hay unidades que coincidan.")
+    filtered.forEach { visits ->
+        val unit = visits.first()
+        val count = visits.sumOf { it.photos.size }
+        ListItem(unit.site, "ID ${unit.siteId} · ${unit.city} · ${photoCount(count)}",
+            { app.openAlbumUnit(unit.siteId) }, enabled = !app.busy)
+    }
+}
+
+@Composable
+private fun AlbumUnitScreen(app: MainActivity) {
+    val visits = app.register.visits.filter { it.siteId == app.selectedUnit }
+    val unit = visits.firstOrNull()
+    Title(unit?.site ?: "Álbum de unidad")
+    if (unit != null) Body("ID ${unit.siteId} · ${unit.city}")
+    if (visits.isEmpty()) {
+        Body("Esta unidad aún no tiene evaluaciones.")
+        return
+    }
+    val rooms = visits.groupBy { it.roomId }.values.sortedBy { it.first().room.lowercase() }
+    rooms.forEach { roomVisits ->
+        val roomName = roomVisits.first().room
+        val roomPhotos = roomVisits.filter { it.photos.isNotEmpty() }.sortedByDescending { it.modified }
+        Heading(roomName)
+        if (roomPhotos.isEmpty()) {
+            Body("Sin fotografías registradas en este cuarto.")
+        } else {
+            roomPhotos.forEach { item ->
+                if (roomPhotos.size > 1) Body("${item.folio} · ${displayDate(item.created)}")
+                item.photos.forEachIndexed { index, photo ->
+                    PhotoCard(app, item, photo, item.photoLabel(photo, index), false)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun VisitExportDialog(close: () -> Unit, proceed: (String, Boolean) -> Unit) {
+    var format by remember { mutableStateOf("PDF_COMPLETO") }
+    AlertDialog(
+        onDismissRequest = close,
+        title = { Text("Exportar evaluación") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf(
+                    Triple("PDF_COMPLETO", "PDF Documentación completa", "Oficio, evaluación y reporte fotográfico"),
+                    Triple("Excel", "Excel de respuestas", "Datos y respuestas en .xlsx"),
+                    Triple("ZIP", "ZIP Completo", "Excel, PDF documentación completa y fotos")
+                ).forEach { (type, label, detail) ->
+                    Row(
+                        Modifier.fillMaxWidth().selectable(format == type, role = Role.RadioButton,
+                            onClick = { format = type }).heightIn(min = 52.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        RadioButton(format == type, onClick = null)
+                        Column(Modifier.padding(start = 10.dp)) {
+                            Text(label)
+                            Body(detail)
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            val pad = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 4.dp)
+            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                TextButton(close, contentPadding = pad) { Text("Cancelar") }
+                TextButton({ proceed(format, false) }, contentPadding = pad) { Text("Generar") }
+                TextButton({ proceed(format, true) }, contentPadding = pad) { Text("Compartir") }
+            }
+        }
+    )
 }
 
 @Composable

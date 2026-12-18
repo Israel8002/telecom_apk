@@ -4,6 +4,7 @@ import android.content.ClipData
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.provider.DocumentsContract
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -21,7 +22,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
-internal enum class Screen { LOADING, PROFILE, HOME, SITE, ROOM, QUESTION, PHOTO, SUMMARY, HISTORY, FILES, UNIT_FILES, ALBUM }
+internal enum class Screen { LOADING, PROFILE, HOME, SITE, ROOM, QUESTION, PHOTO, SUMMARY, HISTORY, FILES, FILES_UNITS, UNIT_FILES, ALBUM, ALBUM_UNIT }
 
 class MainActivity : ComponentActivity() {
     internal lateinit var catalog: Catalog
@@ -34,8 +35,12 @@ class MainActivity : ComponentActivity() {
     internal var selectedUnit by mutableStateOf<Int?>(null)
         private set
     internal var previewPdf by mutableStateOf<StoredFile?>(null)
+    internal var pendingShareExports by mutableStateOf<List<Export>?>(null)
+        private set
     internal var filesRevision by mutableStateOf(0)
         private set
+    internal val appVersion: String
+        get() = runCatching { packageManager.getPackageInfo(packageName, 0).versionName.orEmpty() }.getOrDefault("")
     private var pendingInstall: File? = null
     private val installerSettings = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         val file = pendingInstall
@@ -179,6 +184,45 @@ class MainActivity : ComponentActivity() {
         go(Screen.UNIT_FILES)
     }
 
+    internal fun openAlbumUnit(siteId: Int) {
+        selectedUnit = siteId
+        go(Screen.ALBUM_UNIT)
+    }
+
+    internal fun openLinkedFolder() {
+        if (!linked) {
+            message = "Vincula una carpeta de Telecom primero."
+            return
+        }
+        perform({ storage.linkedFolderUri() to storage.linkedUri }) { (folderUri, treeUri) ->
+            val candidates = listOfNotNull(folderUri, treeUri).distinct()
+            for (uri in candidates) {
+                val viewIntent = Intent(Intent.ACTION_VIEW).apply {
+                    setDataAndType(uri, DocumentsContract.Document.MIME_TYPE_DIR)
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                if (runCatching { startActivity(viewIntent) }.isSuccess) return@perform
+            }
+            val pickerFallback = treeUri?.let {
+                Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).putExtra(DocumentsContract.EXTRA_INITIAL_URI, it)
+            }
+            if (pickerFallback != null && runCatching { startActivity(pickerFallback) }.isSuccess) return@perform
+            message = "No se encontró un administrador de archivos compatible."
+        }
+    }
+
+    internal fun openUrl(url: String) {
+        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(url)).apply {
+            addCategory(Intent.CATEGORY_BROWSABLE)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        try {
+            startActivity(intent)
+        } catch (_: android.content.ActivityNotFoundException) {
+            message = "No se encontró un navegador compatible para abrir el enlace."
+        }
+    }
+
     internal fun link() = chooseFolder.launch(storage.linkedUri)
 
     internal fun profile(number: String, name: String, cities: Set<String>) {
@@ -309,12 +353,12 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    internal fun delete(item: Visit) {
+    internal fun delete(item: Visit, returnTo: Screen = Screen.HISTORY) {
         save(register.copy(visits = register.visits.filter { it.id != item.id }),
             cleanup = { storage.removeVisitFiles(item) }) {
-            visit = null
+            if (visit?.id == item.id) visit = null
             message = "Evaluación eliminada"
-            go(Screen.HISTORY)
+            go(returnTo)
         }
     }
 
@@ -392,17 +436,37 @@ class MainActivity : ComponentActivity() {
         }) { visit = item.copy(photos = updated.photos) }
     }
 
-    internal fun export(item: Visit?, selection: List<Visit>, format: String, share: Boolean) {
+    internal fun export(
+        item: Visit?,
+        selection: List<Visit>,
+        format: String,
+        share: Boolean,
+        officials: List<Official>? = null,
+        askShare: Boolean = false
+    ) {
         val snapshot = register.copy(visits = if (item == null) selection else listOf(item))
         perform({
             if (item == null) listOf(documents.consolidate(snapshot, format))
-            else documents.visit(snapshot, item, format)
+            else documents.visit(snapshot, item, format, officials)
         }, onFailure = { filesRevision++ }) { result ->
             filesRevision++
             message = if (result.size == 1) "Archivo guardado: ${result.first().file.name}"
                 else "${result.size} archivos guardados"
-            if (share) shareFiles(result)
+            when {
+                share -> shareFiles(result)
+                askShare -> pendingShareExports = result
+            }
         }
+    }
+
+    internal fun clearPendingShareExports() {
+        pendingShareExports = null
+    }
+
+    internal fun sharePendingExports() {
+        val files = pendingShareExports ?: return
+        pendingShareExports = null
+        shareFiles(files)
     }
 
     internal fun generateDocumentation(visit: Visit, officials: List<Official>) =
