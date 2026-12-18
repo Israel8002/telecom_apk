@@ -67,7 +67,6 @@ import java.util.Locale
 @Composable
 internal fun TelecomApp(app: MainActivity) {
     val snack = remember { SnackbarHostState() }
-    app.previewPdf?.let { PdfViewer(app, it) { app.previewPdf = null } }
     LaunchedEffect(app.message) {
         if (app.message.isNotEmpty()) {
             snack.showSnackbar(app.message)
@@ -91,8 +90,9 @@ internal fun TelecomApp(app: MainActivity) {
     BackHandler(app.register.profile != null && app.screen !in setOf(Screen.HOME, Screen.LOADING), back)
     val sections = listOf(Screen.HOME, Screen.HISTORY, Screen.FILES)
     val main = app.screen in sections
-    Scaffold(
-        containerColor = Carbon,
+    Box(Modifier.fillMaxSize()) {
+        Scaffold(
+            containerColor = Carbon,
         snackbarHost = { SnackbarHost(snack) },
         topBar = {
             Surface(color = Carbon) {
@@ -144,6 +144,10 @@ internal fun TelecomApp(app: MainActivity) {
                     }
                 }
             }
+        }
+        }
+        app.previewPdf?.let { file ->
+            PdfViewer(app, file) { app.previewPdf = null }
         }
     }
 }
