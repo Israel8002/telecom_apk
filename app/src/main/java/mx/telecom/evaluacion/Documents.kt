@@ -65,9 +65,9 @@ internal class Documents(
         }
     }
 
-    fun office(visit: Visit, officials: List<Official>): Export =
-        export("Oficio_Evaluacion_${visit.documentSuffix}.pdf", "application/pdf", "Oficios", visit) {
-            evaluation.office(it, visit, officials)
+    fun complete(visit: Visit, officials: List<Official>): Export =
+        export("Documentacion_Completa_${visit.documentSuffix}.pdf", "application/pdf", "Reportes", visit) {
+            evaluation.complete(it, visit, officials)
         }
 
     fun consolidate(register: Register, format: String): Export = when (format) {

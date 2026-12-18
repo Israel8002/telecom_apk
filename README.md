@@ -10,7 +10,7 @@ Aplicación Android para levantar una visita, registrar hallazgos y evidencias, 
 
 **42 preguntas · 8 secciones · Captura sin conexión**
 
-[Descargar Telecom 1.1.4](https://github.com/Israel8002/telecom_apk/releases/tag/v1.1.4) · [Ver las pantallas](#telecom-en-android) · [Compilar la APK](#compilar-la-apk) · [Usar el catálogo operativo](#catálogo-operativo)
+[Descargar Telecom 1.1.5](https://github.com/Israel8002/telecom_apk/releases/tag/v1.1.5) · [Ver las pantallas](#telecom-en-android) · [Compilar la APK](#compilar-la-apk) · [Usar el catálogo operativo](#catálogo-operativo)
 
 </div>
 
@@ -25,12 +25,12 @@ Capturas de la APK ejecutada en un emulador con Android 14. La edición de demos
 
 ## Una visita de principio a fin
 
-1. Vincula la carpeta `Telecom` dentro de **Descargas**. Captura tu matrícula, nombre y ciudades.
+1. Vincula la carpeta `Telecom` dentro de **Descargas**. Captura tu matrícula numérica, nombre y ciudades.
 2. Abre **Nueva evaluación**, busca la unidad y selecciona el cuarto. Telecom asigna el folio y la fecha de creación.
 3. Responde el cuestionario. La app muestra las preguntas que aplican, valida las cantidades y conserva el avance del borrador.
-4. Adjunta fotos con la cámara o el selector de Android. Revisa los hallazgos y guarda la evaluación.
-5. Recupera el folio en **Historial**. En **Ver respuestas**, selecciona una pregunta y toca **Guardar edición** para volver al resumen.
-6. Genera los documentos desde **Exportar** o **Generar oficio de evaluación**. Los enlaces quedan junto al estado **Finalizada**. En **Archivos por unidad** puedes recuperar los documentos y las fotos, ordenados del más reciente al más antiguo.
+4. Adjunta fotos con la cámara o el selector de Android. Las nuevas evidencias reciben un nombre numerado con el cuarto y la fecha de captura. Revisa los hallazgos y guarda la evaluación.
+5. Recupera el folio en **Historial**. En **Editar**, selecciona una pregunta y toca **Guardar edición** para volver al resumen.
+6. Usa **Generar Documentación Completa**, captura los destinatarios y genera el oficio, reporte de evaluación y reporte fotográfico en un solo PDF. Desde el visor puedes abrir WhatsApp, correo o el sistema de impresión de Android. **Exportar** permite recuperar los formatos individuales. Los archivos quedan junto al estado **Finalizada** y en **Archivos por unidad**.
 
 Las ocho secciones cubren condiciones físicas, seguridad, control, infraestructura, equipos, telefonía, sistema eléctrico y respaldo, y observaciones.
 
@@ -40,7 +40,7 @@ Las ocho secciones cubren condiciones físicas, seguridad, control, infraestruct
 | --- | --- |
 | **Excel maestro** | Perfil, evaluaciones, respuestas, evidencias y hallazgos. Al vincular la misma carpeta, Telecom recupera el registro. |
 | **PDF** | Evaluación de una página carta con las preguntas aplicables. El reporte fotográfico comienza en la página dos y presenta hasta cuatro fotos por página. El historial también genera un informe consolidado. |
-| **Oficio PDF** | Oficio con los requerimientos de la evaluación, dirigido a dos o tres funcionarios. Selecciona los cargos correspondientes e ingresa sus nombres antes de generar. |
+| **Documentación completa PDF** | Oficio de dos o tres destinatarios con hallazgos en dos columnas, evaluación y reporte fotográfico en un solo archivo. |
 | **Excel** | Evaluación individual o informe con los folios del filtro activo. |
 | **ZIP** | Excel, PDF y las evidencias disponibles de los folios incluidos. **Archivos → Exportar historial** incluye todo el registro. |
 
@@ -75,4 +75,4 @@ El APK generado por el ensamblado `release` requiere la misma firma de distribuc
 
 Telecom consulta la versión estable más reciente de GitHub Releases al abrirse. Si hay una versión superior con un archivo `Telecom-X.Y.Z.apk`, aparece el botón **Actualizar**. Android solicita la confirmación de instalación.
 
-Cuando el repositorio sea privado, abre **Perfil → Actualizaciones → Configurar acceso a GitHub**. Usa un token de acceso detallado limitado a `Israel8002/telecom_apk` con el permiso **Contents** de solo lectura. Telecom guarda el token cifrado en el teléfono y verifica que la APK descargada tenga el paquete y la firma de la instalación actual. Las consultas sin red mantienen disponible el trabajo local. [Documentación de GitHub sobre permisos para Releases](https://docs.github.com/en/rest/releases/releases#get-the-latest-release)
+El repositorio público permite consultar las versiones y descargar la APK sin configurar credenciales. Telecom verifica su huella, paquete, versión y firma antes de abrir el instalador. Puedes realizar una consulta manual desde **Perfil → Actualizaciones → Buscar actualización**. El registro local está disponible sin conexión. [Documentación de GitHub sobre Releases](https://docs.github.com/en/rest/releases/releases#get-the-latest-release)

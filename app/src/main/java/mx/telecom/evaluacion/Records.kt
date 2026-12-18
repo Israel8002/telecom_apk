@@ -38,10 +38,17 @@ internal data class Profile(val number: String, val name: String, val cities: Se
 
 internal data class Photo(val name: String, val mime: String) {
     init {
-        require(name.matches(Regex("Foto-[a-f0-9-]{36}\\.[a-z]{3,4}")))
+        require(legacyName.matches(name) || numberedName.matches(name))
     }
 
+    val sequence: Int? get() = numberedName.matchEntire(name)?.groupValues?.get(1)?.toIntOrNull()
+
     fun json() = JSONObject().put("name", name).put("mime", mime)
+
+    companion object {
+        private val legacyName = Regex("""Foto-[a-f0-9-]{36}\.[a-z]{3,4}""")
+        private val numberedName = Regex("""F(\d{2,})_[A-Z0-9]+_\d{8}\.[a-z]{3,4}""")
+    }
 }
 
 internal data class Visit(
@@ -69,6 +76,15 @@ internal data class Visit(
     val documentSuffix get() = "${officeNumber}_${fileToken(site)}_${fileToken(room)}"
     val unitDirectory get() = "${siteId}_${fileToken(site)}"
     val createdDisplay get() = dateTime.format(localCreated)
+
+    fun photoName(sequence: Int, time: Long, extension: String): String {
+        val date = folioDate.format(Instant.ofEpochMilli(time).atZone(ZoneId.of(zoneId)))
+        return "F${sequence.toString().padStart(2, '0')}_${fileToken(room)}_$date.$extension"
+    }
+
+    fun photoLabel(photo: Photo, position: Int): String =
+        if (photo.sequence != null) photo.name
+        else photoName(position + 1, created, photo.name.substringAfterLast('.'))
 
     fun json() = JSONObject()
         .put("id", id).put("cityId", cityId).put("city", city).put("siteId", siteId).put("site", site)

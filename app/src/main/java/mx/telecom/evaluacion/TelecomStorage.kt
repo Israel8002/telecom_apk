@@ -109,9 +109,18 @@ internal class TelecomStorage(private val context: Context, private val catalog:
             "image/avif" -> "avif"
             else -> "jpg"
         }
-        val name = "Foto-${UUID.randomUUID()}.$extension"
         val folder = directory(directory(root(), "Evidencias"), visit.id)
+        val largest = visit.photos.mapIndexed { index, photo -> photo.sequence ?: index + 1 }
+            .maxOrNull() ?: 0
+        val existing = folder.listFiles().mapNotNull {
+            Regex("""F(\d{2,})_.*""").matchEntire(it.name.orEmpty())?.groupValues?.get(1)?.toIntOrNull()
+        }.maxOrNull() ?: 0
+        val name = visit.photoName(maxOf(largest, existing) + 1, System.currentTimeMillis(), extension)
         val file = create(folder, mime, name)
+        if (file.name != name) {
+            file.delete()
+            throw IOException("No se pudo asignar el nombre de la fotografía.")
+        }
         try {
             val count = open(source).use { input -> output(file.uri).use { input.copyTo(it) } }
             check(count > 0) { "La fotografía está vacía." }

@@ -31,10 +31,6 @@ class MainActivity : ComponentActivity() {
     private var releaseCheck: kotlinx.coroutines.Job? = null
     internal var availableRelease by mutableStateOf<AvailableRelease?>(null)
         private set
-    internal var updateAccessRequired by mutableStateOf(false)
-        private set
-    internal var updateAccessConfigured by mutableStateOf(false)
-        private set
     internal var selectedUnit by mutableStateOf<Int?>(null)
         private set
     internal var previewPdf by mutableStateOf<StoredFile?>(null)
@@ -100,7 +96,6 @@ class MainActivity : ComponentActivity() {
         }
         storage = TelecomStorage(this, catalog)
         documents = Documents(this, catalog, storage)
-        updateAccessConfigured = updates.configured
         selectedUnit = savedInstanceState?.getString("filesUnit")?.toIntOrNull()
         pendingInstall = savedInstanceState?.getString("installerFile")?.let(::File)
         pendingPhotoId = savedInstanceState?.getString("photoVisit")
@@ -147,25 +142,14 @@ class MainActivity : ComponentActivity() {
         releaseCheck = lifecycleScope.launch {
             try {
                 val result = withContext(Dispatchers.IO) { updates.latest() }
-                availableRelease = result.available
-                updateAccessRequired = result.accessRequired
-                if (showStatus && result.available == null) message = if (result.accessRequired) {
-                    "Configura el acceso si el repositorio de GitHub es privado."
-                } else "Telecom está al día."
+                availableRelease = result
+                if (showStatus && result == null) message = "Telecom está al día."
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
                 if (showStatus) message = "No se pudo consultar GitHub. Comprueba la conexión y el acceso."
             }
         }
-    }
-
-    internal fun configureUpdates(token: String?) = perform({ updates.configure(token) }) {
-        releaseCheck?.cancel()
-        releaseCheck = null
-        updateAccessConfigured = updates.configured
-        message = if (updateAccessConfigured) "Acceso a GitHub guardado." else "Acceso a GitHub retirado."
-        checkForUpdate()
     }
 
     internal fun installUpdate() {
@@ -198,8 +182,8 @@ class MainActivity : ComponentActivity() {
     internal fun link() = chooseFolder.launch(storage.linkedUri)
 
     internal fun profile(number: String, name: String, cities: Set<String>) {
-        if (!linked || number.isBlank() || name.isBlank() || cities.isEmpty()) {
-            error = "Completa la matrícula, el nombre y al menos una ciudad."
+        if (!linked || number.isBlank() || number.any { it !in '0'..'9' } || name.isBlank() || cities.isEmpty()) {
+            error = "Completa la matrícula con números, el nombre y al menos una ciudad."
             return
         }
         save(register.copy(profile = Profile(number.trim(), name.trim(), cities))) { go(Screen.HOME) }
@@ -376,8 +360,7 @@ class MainActivity : ComponentActivity() {
             perform({
                 try {
                     val newPhoto = storage.addPhoto(saved, uri)
-                    val photos = if (original == null) saved.photos + newPhoto
-                        else saved.photos.map { if (it == original) newPhoto else it }
+                    val photos = saved.photos.filterNot { it == original } + newPhoto
                     val updated = saved.copy(photos = photos, modified = System.currentTimeMillis())
                     val next = withVisit(updated)
                     try {
@@ -422,10 +405,12 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    internal fun generateOffice(visit: Visit, officials: List<Official>) =
-        perform({ documents.office(visit, officials) }) {
+    internal fun generateDocumentation(visit: Visit, officials: List<Official>) =
+        perform({ documents.complete(visit, officials) }) { result ->
             filesRevision++
-            message = "Oficio guardado"
+            message = "Documentación completa guardada"
+            val uri = FileProvider.getUriForFile(this, "$packageName.files", result.file)
+            previewPdf = StoredFile(result.file.name, uri, result.mime, System.currentTimeMillis())
         }
 
     internal fun openFile(file: StoredFile) {
@@ -442,6 +427,54 @@ class MainActivity : ComponentActivity() {
         } catch (_: android.content.ActivityNotFoundException) {
             message = "Instala una app compatible para abrir este archivo."
         }
+    }
+
+    internal fun sharePdf(file: StoredFile, email: Boolean): String? {
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = file.mime
+            putExtra(Intent.EXTRA_STREAM, file.uri)
+            putExtra(Intent.EXTRA_SUBJECT, file.name.substringBeforeLast('.'))
+            clipData = ClipData.newRawUri(file.name, file.uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        if (!email) {
+            for (target in listOf("com.whatsapp", "com.whatsapp.w4b")) {
+                try {
+                    startActivity(Intent(intent).setPackage(target))
+                    return null
+                } catch (_: android.content.ActivityNotFoundException) {
+                    // Try the other WhatsApp application if installed.
+                }
+            }
+            return "Instala WhatsApp o WhatsApp Business para enviar el PDF."
+        }
+        val mail = Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:"))
+        val packages = packageManager.queryIntentActivities(mail, 0)
+            .map { it.activityInfo.packageName }.distinct()
+        val choices = packages.map { Intent(intent).setPackage(it) }
+            .filter { it.resolveActivity(packageManager) != null }
+        if (choices.isEmpty()) return "Configura una aplicación de correo electrónico para enviar el PDF."
+        return try {
+            val chooser = Intent.createChooser(choices.first(), "Enviar PDF por correo")
+            chooser.putExtra(Intent.EXTRA_INITIAL_INTENTS, choices.drop(1).toTypedArray())
+            startActivity(chooser)
+            null
+        } catch (_: android.content.ActivityNotFoundException) {
+            "No se encontró una aplicación de correo electrónico compatible."
+        }
+    }
+
+    internal fun printPdf(file: StoredFile): String? = try {
+        val printer = getSystemService(android.print.PrintManager::class.java)
+            ?: error("El servicio de impresión de Android no está disponible.")
+        printer.print(file.name, PdfPrintAdapter(this, file),
+            android.print.PrintAttributes.Builder()
+                .setMediaSize(android.print.PrintAttributes.MediaSize.NA_LETTER)
+                .setColorMode(android.print.PrintAttributes.COLOR_MODE_COLOR)
+                .setMinMargins(android.print.PrintAttributes.Margins.NO_MARGINS).build())
+        null
+    } catch (failure: Exception) {
+        failure.message ?: "No se pudo abrir la impresión."
     }
 
     private fun shareFiles(results: List<Export>) {

@@ -18,7 +18,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -97,7 +96,7 @@ internal fun OfficialsDialog(close: () -> Unit, generate: (List<Official>) -> Un
     val officials = Official.roles.zip(listOf(director, admin, conservation))
         .mapNotNull { (role, name) -> name.trim().takeIf { it.isNotBlank() }?.let { Official(it, role) } }
     val valid = runCatching { Official.validate(officials) }.isSuccess
-    AlertDialog(onDismissRequest = close, title = { Text("Oficio de evaluación") },
+    AlertDialog(onDismissRequest = close, title = { Text("Generar documentación completa") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Body("Captura el nombre de al menos dos funcionarios distintos en los cargos que correspondan.")
@@ -110,52 +109,23 @@ internal fun OfficialsDialog(close: () -> Unit, generate: (List<Official>) -> Un
                 if (officials.size >= 2 && !valid) Body("Verifica que los nombres sean diferentes.", color = Red)
             }
         },
-        confirmButton = { TextButton({ generate(officials) }, enabled = valid) { Text("Generar oficio") } },
+        confirmButton = { TextButton({ generate(officials) }, enabled = valid) { Text("Generar PDF") } },
         dismissButton = { TextButton(close) { Text("Cancelar") } })
 }
 
 @Composable
 internal fun UpdateBanner(app: MainActivity) {
-    val release = app.availableRelease
-    if (release == null) {
-        if (app.updateAccessRequired && app.screen != Screen.PROFILE && app.register.profile != null) {
-            TextButton({ app.go(Screen.PROFILE) }, enabled = !app.busy) { Text("Configurar acceso a actualizaciones") }
-        }
-        return
-    }
+    val release = app.availableRelease ?: return
     Action("Actualizar a Telecom ${release.version}", app::installUpdate,
         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 5.dp), primary = true, enabled = !app.busy)
 }
 
 @Composable
 internal fun UpdateAccess(app: MainActivity) {
-    var form by remember { mutableStateOf(false) }
     Boxed {
         Heading("Actualizaciones")
-        if (app.updateAccessRequired) Body("Si el repositorio es privado, configura un token con acceso de lectura.")
-        else Body(if (app.updateAccessConfigured) "Acceso a GitHub configurado." else "Consulta automática de GitHub Releases.")
+        Body("Telecom consulta automáticamente las nuevas versiones al abrirse.")
         Action("Buscar actualización", { app.checkForUpdate(showStatus = true) }, Modifier.fillMaxWidth(),
             enabled = !app.busy)
-        Action(if (app.updateAccessConfigured) "Cambiar acceso a GitHub" else "Configurar acceso a GitHub",
-            { form = true }, Modifier.fillMaxWidth(), enabled = !app.busy)
-        if (app.updateAccessConfigured) TextButton({ app.configureUpdates(null) }, enabled = !app.busy) {
-            Text("Retirar acceso")
-        }
-    }
-    if (form) {
-        var token by remember { mutableStateOf("") }
-        AlertDialog(onDismissRequest = { form = false }, title = { Text("Acceso a GitHub") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Body("Usa un token de alcance limitado al repositorio telecom_apk con permiso Contents de lectura.")
-                    OutlinedTextField(token, { token = it.trim().take(300) }, singleLine = true,
-                        modifier = Modifier.fillMaxWidth(), label = { Text("Token de GitHub") },
-                        visualTransformation = PasswordVisualTransformation())
-                }
-            },
-            confirmButton = { TextButton({ form = false; app.configureUpdates(token) }, enabled = token.isNotBlank()) {
-                Text("Guardar acceso")
-            } },
-            dismissButton = { TextButton({ form = false }) { Text("Cancelar") } })
     }
 }

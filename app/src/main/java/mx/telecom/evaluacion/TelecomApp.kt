@@ -179,8 +179,9 @@ private fun ProfileScreen(app: MainActivity) {
             Action("Vincular carpeta", app::link, Modifier.fillMaxWidth(), primary = true, enabled = !app.busy)
         }
     }
-    OutlinedTextField(number, { number = it }, Modifier.fillMaxWidth(), label = { Text("Matrícula") },
-        singleLine = true)
+    OutlinedTextField(number, { number = it.filter { digit -> digit in '0'..'9' } },
+        Modifier.fillMaxWidth(), label = { Text("Matrícula") },
+        singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
     OutlinedTextField(name, { name = it }, Modifier.fillMaxWidth(), label = { Text("Nombre del evaluador") },
         singleLine = true)
     Heading("Ciudades")
@@ -377,6 +378,7 @@ private fun HistoryScreen(app: MainActivity, modifier: Modifier) {
     var query by rememberSaveable { mutableStateOf("") }
     var city by rememberSaveable { mutableStateOf("") }
     var format by remember { mutableStateOf(false) }
+    var delete by remember { mutableStateOf<Visit?>(null) }
     val selectedCities = app.register.profile?.cities.orEmpty()
     val records = app.register.visits.filter { visit ->
         val matchesCity = when (city) {
@@ -403,9 +405,16 @@ private fun HistoryScreen(app: MainActivity, modifier: Modifier) {
             items(records, key = { it.id }) { record ->
                 ListItem(record.site, "${record.room}\n${record.status} · ${displayDate(record.created)}",
                     { app.resume(record) }, enabled = !app.busy)
+                TextButton({ delete = record }, enabled = !app.busy) { Text("Eliminar", color = Red) }
             }
             item { Spacer(Modifier.height(16.dp)) }
         }
+    }
+    delete?.let { record ->
+        AlertDialog(onDismissRequest = { delete = null }, title = { Text("Eliminar evaluación") },
+            text = { Text("¿Eliminar el folio ${record.folio} y sus archivos individuales?") },
+            confirmButton = { TextButton({ delete = null; app.delete(record) }) { Text("Eliminar") } },
+            dismissButton = { TextButton({ delete = null }) { Text("Cancelar") } })
     }
     if (format) ExportDialog("Exportar resultados", { format = false }) { type, share ->
         format = false
@@ -424,7 +433,7 @@ private fun PhotoScreen(app: MainActivity, item: Visit) {
     }
     if (item.photos.isEmpty()) Body("Aún no hay fotografías en este folio.")
     item.photos.forEachIndexed { position, photo ->
-        PhotoCard(app, item, photo, "Evidencia ${position + 1}", editable = true)
+        PhotoCard(app, item, photo, item.photoLabel(photo, position), editable = true)
     }
     Action("Revisar evaluación", app::review, Modifier.fillMaxWidth(), primary = true, enabled = !app.busy)
     if (!app.editingComplete) {
@@ -491,20 +500,36 @@ private fun SummaryScreen(app: MainActivity, item: Visit) {
     }
     if (published) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Action("Editar", { app.resume(current, edit = true) }, Modifier.weight(1f), enabled = !app.busy)
+            Action("Editar", { showAnswers = true }, Modifier.weight(1f), enabled = !app.busy)
             Action("Exportar", { export = true }, Modifier.weight(1f), primary = true, enabled = !app.busy)
         }
-        Action("Generar oficio de evaluación", { officerForm = true }, Modifier.fillMaxWidth(), enabled = !app.busy)
+        Action("Generar Documentación Completa", { officerForm = true }, Modifier.fillMaxWidth(), enabled = !app.busy)
     } else {
         Action(if (app.editingComplete) "Guardar edición" else "Guardar evaluación", app::finalizeVisit,
             Modifier.fillMaxWidth(), primary = true, enabled = !app.busy)
         if (!app.editingComplete) Action("Guardar borrador", app::leaveDraft, Modifier.fillMaxWidth(), enabled = !app.busy)
     }
-    Action(if (showAnswers) "Ocultar respuestas" else "Ver respuestas", { showAnswers = !showAnswers },
-        Modifier.fillMaxWidth())
-    if (showAnswers) visible.forEach { question ->
-        ListItem(question.title, item.answers[question.id].orEmpty().ifBlank { "Sin respuesta" },
-            { app.editQuestion(question) }, enabled = !app.busy)
+    if (!published) {
+        Action(if (showAnswers) "Ocultar respuestas" else "Ver respuestas", { showAnswers = !showAnswers },
+            Modifier.fillMaxWidth())
+        if (showAnswers) visible.forEach { question ->
+            ListItem(question.title, item.answers[question.id].orEmpty().ifBlank { "Sin respuesta" },
+                { app.editQuestion(question) }, enabled = !app.busy)
+        }
+    } else if (showAnswers) {
+        AlertDialog(onDismissRequest = { showAnswers = false }, title = { Text("Editar evaluación") },
+            text = {
+                LazyColumn(Modifier.heightIn(max = 420.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(visible, key = { it.id }) { question ->
+                        ListItem(question.title, item.answers[question.id].orEmpty().ifBlank { "Sin respuesta" },
+                            { showAnswers = false; app.editQuestion(question) }, enabled = !app.busy)
+                    }
+                }
+            },
+            confirmButton = { TextButton({ showAnswers = false; app.resume(current, edit = true) }) {
+                Text("Editar desde el inicio")
+            } },
+            dismissButton = { TextButton({ showAnswers = false }) { Text("Cerrar") } })
     }
     Heading("Hallazgos")
     if (findings.isEmpty()) Body("Sin hallazgos registrados.")
@@ -521,16 +546,16 @@ private fun SummaryScreen(app: MainActivity, item: Visit) {
     }
     if (item.photos.isNotEmpty()) {
         Heading("Evidencias")
-        item.photos.forEachIndexed { index, photo -> PhotoCard(app, item, photo, "Evidencia ${index + 1}", false) }
+        item.photos.forEachIndexed { index, photo -> PhotoCard(app, item, photo, item.photoLabel(photo, index), false) }
     }
-    TextButton({ delete = true }, enabled = !app.busy) { Text("Eliminar evaluación", color = Red) }
+    if (!published) TextButton({ delete = true }, enabled = !app.busy) { Text("Eliminar evaluación", color = Red) }
     if (export) ExportDialog("Exportar evaluación", { export = false }, combined = true) { type, share ->
         export = false
         app.export(current, emptyList(), type, share)
     }
     if (officerForm) OfficialsDialog({ officerForm = false }) {
         officerForm = false
-        app.generateOffice(current, it)
+        app.generateDocumentation(current, it)
     }
     if (delete) AlertDialog(onDismissRequest = { delete = false }, title = { Text("Eliminar evaluación") },
         text = { Text("¿Eliminar el folio ${item.folio} y sus archivos individuales?") },
@@ -567,7 +592,7 @@ private fun AlbumScreen(app: MainActivity) {
     visits.forEach { item ->
         Heading(item.site)
         Body("${item.room} · ${item.folio}")
-        item.photos.forEachIndexed { index, photo -> PhotoCard(app, item, photo, "Evidencia ${index + 1}", false) }
+        item.photos.forEachIndexed { index, photo -> PhotoCard(app, item, photo, item.photoLabel(photo, index), false) }
     }
 }
 

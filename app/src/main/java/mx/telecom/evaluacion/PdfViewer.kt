@@ -36,6 +36,7 @@ private data class PreviewPage(val bitmap: Bitmap, val total: Int)
 @Composable
 internal fun PdfViewer(app: MainActivity, file: StoredFile, close: () -> Unit) {
     var page by remember(file.uri) { mutableIntStateOf(0) }
+    var actionMessage by remember(file.uri) { androidx.compose.runtime.mutableStateOf<String?>(null) }
     val preview by produceState<Result<PreviewPage>?>(null, file.uri, page) {
         value = null
         value = withContext(Dispatchers.IO) {
@@ -62,6 +63,12 @@ internal fun PdfViewer(app: MainActivity, file: StoredFile, close: () -> Unit) {
                 Body(file.name, Modifier.weight(1f), color = Ink)
                 TextButton(close) { Text("Cerrar") }
             }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                TextButton({ actionMessage = app.sharePdf(file, email = false) }) { Text("WhatsApp") }
+                TextButton({ actionMessage = app.printPdf(file) }) { Text("Imprimir") }
+                TextButton({ actionMessage = app.sharePdf(file, email = true) }) { Text("Correo") }
+            }
+            actionMessage?.let { Body(it, color = Red) }
             val result = preview
             val shown = result?.getOrNull()
             Box(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {

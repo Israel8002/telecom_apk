@@ -35,10 +35,19 @@ internal class EvaluationPdf(
     private val legal get() = catalog.pdfLayout
 
     fun report(output: OutputStream, visit: Visit) = document(output) { pdf ->
-        page(pdf, 1) { canvas -> evaluationPage(canvas, visit) }
+        appendReport(pdf, visit, 1)
+    }
+
+    fun complete(output: OutputStream, visit: Visit, officials: List<Official>) = document(output) { pdf ->
+        val officePages = appendOffice(pdf, visit, officials)
+        appendReport(pdf, visit, officePages + 1)
+    }
+
+    private fun appendReport(pdf: PdfDocument, visit: Visit, firstPage: Int) {
+        page(pdf, firstPage) { canvas -> evaluationPage(canvas, visit) }
         val chunks = visit.photos.chunked(4).ifEmpty { listOf(emptyList()) }
         chunks.forEachIndexed { index, photos ->
-            page(pdf, index + 2) { canvas -> photoPage(canvas, visit, photos, index) }
+            page(pdf, firstPage + index + 1) { canvas -> photoPage(canvas, visit, photos, index) }
         }
     }
 
@@ -198,66 +207,120 @@ internal class EvaluationPdf(
                 }
             }
             outline(canvas, x, y, slotWidth, imageHeight, .5f, color = Color.LTGRAY)
-            text(canvas, "Foto ${sheet * 4 + index + 1}: ${photo.name}", x,
+            text(canvas, visit.photoLabel(photo, sheet * 4 + index), x,
                 y + imageHeight + 6f, slotWidth, 8f, alignment = centered)
         }
     }
 
-    fun office(output: OutputStream, visit: Visit, officials: List<Official>) {
-        Official.validate(officials)
-        val body = officeBody(visit, officials)
-        val start = 123f
-        val bottom = 744f
-        val signatureHeight = 158f
-        var size = 9.2f
-        var layout = layout(body, letterWidth, size, false)
-        while (layout.height > bottom - start - signatureHeight && size > 8.25f) {
-            size -= .25f
-            layout = layout(body, letterWidth, size, false)
-        }
-        // If all findings cannot fit the first sheet, preserve them on additional sheets.
-        if (layout.height > bottom - start - signatureHeight) {
-            layout = layout(body, letterWidth, 9.2f, false)
-        }
-        val slices = mutableListOf<Pair<Int, Int>>()
-        var first = 0
-        while (first < layout.lineCount) {
-            val offset = layout.getLineTop(first)
-            val remaining = layout.height - offset
-            if (remaining <= bottom - start - signatureHeight) {
-                slices += first to layout.lineCount
-                break
-            }
-            var end = first + 1
-            while (end < layout.lineCount - 1 &&
-                layout.getLineTop(end + 1) - offset <= bottom - start) end++
-            // Leave room for a meaningful ending and the signature on the last sheet.
-            end = minOf(end, maxOf(first + 1, layout.lineCount - 4))
-            slices += first to end
-            first = end
-        }
-        document(output) { pdf ->
-            slices.forEachIndexed { index, (from, until) ->
-                page(pdf, index + 1) { canvas ->
-                    officeHeader(canvas, visit)
-                    val offset = layout.getLineTop(from)
-                    val height = layout.getLineTop(until) - offset
-                    canvas.save()
-                    canvas.clipRect(letterMargin, start, letterMargin + letterWidth, start + height)
-                    canvas.translate(letterMargin, start - offset)
-                    layout.draw(canvas)
-                    canvas.restore()
-                    if (index == slices.lastIndex) {
-                        signature(canvas, visit, maxOf(start + height + 24f, 430f))
-                    }
-                    text(canvas, "Página ${index + 1} de ${slices.size}", letterMargin, 752f,
-                        letterWidth, 8f, alignment = right)
-                }
-            }
+    private data class OfficeText(
+        val layout: StaticLayout, val from: Int, val until: Int, val x: Float, val y: Float
+    ) {
+        fun draw(canvas: Canvas) {
+            val offset = layout.getLineTop(from)
+            val height = layout.getLineTop(until) - offset
+            canvas.save()
+            canvas.clipRect(x, y, x + layout.width, y + height)
+            canvas.translate(x, y - offset)
+            layout.draw(canvas)
+            canvas.restore()
         }
     }
 
-    private fun officeBody(visit: Visit, officials: List<Official>): CharSequence {
+    private data class OfficePage(val texts: MutableList<OfficeText> = mutableListOf(),
+        var signatureY: Float? = null)
+
+    private fun appendOffice(pdf: PdfDocument, visit: Visit, officials: List<Official>): Int {
+        Official.validate(officials)
+        val start = 123f
+        val bottom = 740f
+        val signatureHeight = 158f
+        val size = 9.2f
+        val pages = mutableListOf(OfficePage())
+        var y = start
+        fun newPage() {
+            pages += OfficePage()
+            y = start
+        }
+        fun place(text: StaticLayout, x: Float, top: Float, from: Int = 0, until: Int = text.lineCount) {
+            pages.last().texts += OfficeText(text, from, until, x, top)
+        }
+        fun full(text: StaticLayout) {
+            var first = 0
+            while (first < text.lineCount) {
+                val offset = text.getLineTop(first)
+                var end = first
+                while (end < text.lineCount && y + text.getLineTop(end + 1) - offset <= bottom) end++
+                if (end == first) {
+                    newPage()
+                    continue
+                }
+                place(text, letterMargin, y, first, end)
+                y += text.getLineTop(end) - offset
+                first = end
+                if (first < text.lineCount) newPage()
+            }
+        }
+
+        full(layout(officeIntro(visit, officials), letterWidth, size, false))
+        val columnGap = 16f
+        val columnWidth = (letterWidth - columnGap) / 2
+        val findings = catalog.findings(visit.answers).map { layout("• ${it.text}", columnWidth, size, false) }
+        var first = 0
+        while (first < findings.size) {
+            val available = bottom - y
+            val remaining = findings.drop(first)
+            val heights = remaining.map { it.height + 2f }
+            val total = heights.sum()
+            val split = (1..remaining.size).minByOrNull { index ->
+                maxOf(heights.take(index).sum(), total - heights.take(index).sum())
+            } ?: 1
+            val balanced = maxOf(heights.take(split).sum(), heights.drop(split).sum()) <= available
+            val limit = if (balanced) first + split else findings.size
+            var index = first
+            var leftY = y
+            while (index < limit && leftY + findings[index].height + 2f <= bottom) {
+                place(findings[index], letterMargin, leftY)
+                leftY += findings[index++].height + 2f
+            }
+            var rightY = y
+            while (index < findings.size && rightY + findings[index].height + 2f <= bottom) {
+                place(findings[index], letterMargin + columnWidth + columnGap, rightY)
+                rightY += findings[index++].height + 2f
+            }
+            if (index == first) {
+                newPage()
+                continue
+            }
+            first = index
+            y = maxOf(leftY, rightY) + 9f
+            if (first < findings.size) newPage()
+        }
+        val notes = observations(visit)
+        if (notes.isNotBlank()) {
+            full(layout(field("Observaciones: ", notes), letterWidth, size, false))
+            y += 9f
+        }
+        val closing = layout("No omito mencionar que " +
+            legal.getString("legalText").replaceFirstChar { it.lowercase() } +
+            "\n\nLe agradezco de antemano su atención y quedo a sus órdenes para cualquier aclaración.",
+            letterWidth, size, false)
+        if (y + closing.height + signatureHeight > bottom) newPage()
+        full(closing)
+        pages.last().signatureY = maxOf(y + 24f, 430f)
+
+        pages.forEachIndexed { index, sheet ->
+            page(pdf, index + 1) { canvas ->
+                officeHeader(canvas, visit)
+                sheet.texts.forEach { it.draw(canvas) }
+                sheet.signatureY?.let { signature(canvas, visit, it) }
+                text(canvas, "Oficio · Página ${index + 1} de ${pages.size}", letterMargin, 752f,
+                    letterWidth, 8f, alignment = right)
+            }
+        }
+        return pages.size
+    }
+
+    private fun officeIntro(visit: Visit, officials: List<Official>): CharSequence {
         val body = SpannableStringBuilder()
         fun paragraph(value: String, bold: Boolean = false, alignRight: Boolean = false,
             spaceAfter: Boolean = true) {
@@ -290,12 +353,6 @@ internal class EvaluationPdf(
             "para los cuales pido su amable intervención a fin de que sean reparados y/o adquiridos " +
             "e instalados, según lo que corresponda:")
         paragraph("UNIDAD: ${visit.site}", true, spaceAfter = false)
-        val requests = catalog.findings(visit.answers).map { it.text } +
-            listOfNotNull(observations(visit).takeIf { it.isNotBlank() })
-        if (requests.isNotEmpty()) paragraph(requests.joinToString("\n") { "• $it" })
-        paragraph("No omito mencionar que " + legal.getString("legalText").replaceFirstChar { it.lowercase() })
-        paragraph("Le agradezco de antemano su atención y quedo a sus órdenes para cualquier aclaración.",
-            spaceAfter = false)
         return body
     }
 
